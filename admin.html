@@ -684,23 +684,57 @@ async function loadOffers(){
 }
 window.openOfferForm=function(id=''){
   const o=(window.adminOffers||[]).find(x=>String(x.id)===String(id))||{};
+  const localDate=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return String(v).slice(0,16);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());};
   document.getElementById('manageTitle').textContent=id?'Edit Offer':'Add Offer';
   document.getElementById('manageBody').innerHTML=`<div class="form-grid">
     ${field('Offer Title','o_title','text',o.title||o.name||'',true)}
     ${field('Description','o_desc','textarea',o.description||'',true)}
-    ${field('Discount Type','o_type','text',o.discount_type||'percentage','')}
+    ${field('Discount Type','o_type','text',o.discount_type||'percentage')}
     ${field('Discount Value','o_value','number',o.discount_value??'')}
-    ${field('Start Date','o_start','datetime-local',o.starts_at||o.start_date||'')}
-    ${field('End Date','o_end','datetime-local',o.expires_at||o.end_date||'')}
+    ${field('Final Price (optional)','o_final_price','number',o.final_price??'')}
+    ${field('Coupon Code (optional)','o_coupon_code','text',o.coupon_code||'')}
+    <div class="full"><label><input id="o_show_banner" type="checkbox" ${o.show_banner?'checked':''} style="width:auto;margin-right:8px">Show announcement banner</label></div>
+    <div class="full"><label><input id="o_show_popup" type="checkbox" ${o.show_popup?'checked':''} style="width:auto;margin-right:8px">Show festival popup</label></div>
+    <div class="full"><label><input id="o_show_product_offer" type="checkbox" ${o.show_product_offer?'checked':''} style="width:auto;margin-right:8px">Product offer card + countdown</label></div>
+    <div class="full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><strong style="font-size:13px;letter-spacing:1px;color:#9860b7">BANNER &amp; POPUP COPY</strong></div>
+    ${field('Banner text','o_banner_text','text',o.banner_text||'')}
+    ${field('Button text','o_cta_text','text',o.cta_text||'Shop Now')}
+    ${field('Button link (optional)','o_cta_url','text',o.cta_url||'#shop')}
+    ${field('Popup heading','o_popup_heading','text',o.popup_heading||o.title||'Festival Offer',true)}
+    ${field('Popup subheading','o_popup_subheading','text',o.popup_subheading||'Celebrate the season with a special offer',true)}
+    <div class="full"><label for="o_popup_file">Festival popup image (optional)</label><input id="o_popup_file" type="file" accept="image/*" style="padding:10px;background:#fff"><p class="muted" style="font-size:12px;margin-top:7px">Upload a new festival image (max 8 MB). It will be stored in Supabase Storage. If no file is selected, the image URL below is used.</p><div id="o_popup_preview" style="margin-top:8px"></div></div>
+    ${field('Festival popup image URL (optional)','o_popup_image_url','text',o.popup_image_url||'',true,'Public image URL; upload above to replace it')}
+    <div class="full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><strong style="font-size:13px;letter-spacing:1px;color:#9860b7">SCHEDULE</strong></div>
+    ${field('Start Date & Time','o_start','datetime-local',localDate(o.starts_at||o.start_date||''))}
+    ${field('End Date & Time','o_end','datetime-local',localDate(o.expires_at||o.end_date||''))}
   </div><div id="formMsg" class="msg"></div>
-  <div class="form-actions"><button class="secondary" onclick="closeManage()">Cancel</button><button class="primary" onclick="saveOffer('${escapeAttr(id)}')">Save Offer</button></div>`;
+  <div class="form-actions"><button class="secondary" onclick="closeManage()">Cancel</button><button class="primary" id="saveOfferBtn" onclick="saveOffer('${escapeAttr(id)}')">Save Offer</button></div>`;
   document.getElementById('manageModal').style.display='block';
+  const file=document.getElementById('o_popup_file');
+  file.addEventListener('change',()=>{const p=document.getElementById('o_popup_preview');p.innerHTML='';const f=file.files&&file.files[0];if(!f)return;if(!f.type.startsWith('image/')){p.textContent='Please choose an image file.';file.value='';return;}if(f.size>8*1024*1024){p.textContent='Image must be 8 MB or smaller.';file.value='';return;}const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Festival popup preview';img.style.cssText='max-width:180px;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)';p.appendChild(img);});
 };
 window.saveOffer=async function(id){
-  const payload={title:document.getElementById('o_title').value.trim(),description:document.getElementById('o_desc').value.trim()||null,discount_type:document.getElementById('o_type').value.trim()||'percentage',discount_value:Number(document.getElementById('o_value').value||0),starts_at:document.getElementById('o_start').value||null,expires_at:document.getElementById('o_end').value||null,is_active:id ? ((window.adminOffers||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
-  const result=id?await supabaseClient.from('offers').update(payload).eq('id',id):await supabaseClient.from('offers').insert(payload);
-  if(result.error){document.getElementById('formMsg').textContent=result.error.message;document.getElementById('formMsg').className='msg error';return;}
-  closeManage();await loadOffers();
+  const msg=document.getElementById('formMsg'),btn=document.getElementById('saveOfferBtn');
+  const file=document.getElementById('o_popup_file')?.files?.[0];
+  if(file&&(!file.type.startsWith('image/')||file.size>8*1024*1024)){msg.textContent='Choose an image file up to 8 MB.';msg.className='msg error';return;}
+  if(btn){btn.disabled=true;btn.textContent='Saving…';}
+  try{
+    let imageUrl=document.getElementById('o_popup_image_url').value.trim()||null;
+    if(file){
+      const {data:{session}}=await supabaseClient.auth.getSession();
+      if(!session)throw new Error('Admin session expired. Please log in again.');
+      const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+      const path='offers/festival-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+      const {error:uploadError}=await supabaseClient.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});
+      if(uploadError)throw new Error('Festival image upload failed: '+uploadError.message+' — check product-images bucket and Storage policies.');
+      imageUrl=supabaseClient.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+    }
+    const payload={title:document.getElementById('o_title').value.trim(),description:document.getElementById('o_desc').value.trim()||null,discount_type:document.getElementById('o_type').value.trim()||'percentage',discount_value:Number(document.getElementById('o_value').value||0),final_price:document.getElementById('o_final_price').value===''?null:Number(document.getElementById('o_final_price').value),coupon_code:document.getElementById('o_coupon_code').value.trim()||null,show_banner:document.getElementById('o_show_banner').checked,show_popup:document.getElementById('o_show_popup').checked,show_product_offer:document.getElementById('o_show_product_offer').checked,banner_text:document.getElementById('o_banner_text').value.trim()||null,cta_text:document.getElementById('o_cta_text').value.trim()||'Shop Now',cta_url:document.getElementById('o_cta_url').value.trim()||'#shop',popup_heading:document.getElementById('o_popup_heading').value.trim()||null,popup_subheading:document.getElementById('o_popup_subheading').value.trim()||null,popup_image_url:imageUrl,starts_at:document.getElementById('o_start').value||null,expires_at:document.getElementById('o_end').value||null,is_active:id?((window.adminOffers||[]).find(x=>String(x.id)===String(id))?.is_active!==false):true};
+    const result=id?await supabaseClient.from('offers').update(payload).eq('id',id):await supabaseClient.from('offers').insert(payload);
+    if(result.error)throw new Error(result.error.message);
+    closeManage();await loadOffers();
+  }catch(error){msg.textContent='Save failed: '+(error.message||'Unknown error');msg.className='msg error';}
+  finally{if(btn){btn.disabled=false;btn.textContent='Save Offer';}}
 };
 window.toggleOffer=async function(id,currentlyInactive){
   const {error}=await supabaseClient.from('offers').update({is_active:currentlyInactive}).eq('id',id);
