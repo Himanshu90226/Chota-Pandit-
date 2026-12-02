@@ -2309,7 +2309,7 @@ h2.section-title{letter-spacing:-.015em}
 </head>
 <body>
 <div id="akOfferBanner" role="region" aria-label="Current offer"><div class="ak-banner-inner"><span id="akBannerText"></span><span class="ak-banner-timer" id="akBannerTimer"></span><a id="akBannerCta" href="#shop">Shop Now</a></div><button class="ak-banner-close" id="akBannerClose" aria-label="Close announcement">×</button></div>
-<div id="akOfferPopup" aria-hidden="true"><div class="ak-popup-card" role="dialog" aria-modal="true" aria-labelledby="akPopupHeading"><button class="ak-popup-close" id="akPopupClose" aria-label="Close offer">×</button><img class="ak-popup-image" id="akPopupImage" alt="Festival offer" loading="lazy" decoding="async" hidden><div class="ak-popup-content"><div class="ak-popup-brand">AKARRA</div><h2 id="akPopupHeading">Festival Offer</h2><p id="akPopupSubheading">Bring home a little nostalgia</p><div class="ak-popup-discount" id="akPopupDiscount">Special offer</div><div class="ak-countdown" id="akPopupCountdown"><span><b>--</b>Days</span><span><b>--</b>Hours</span><span><b>--</b>Minutes</span><span><b>--</b>Seconds</span></div><a class="ak-popup-cta" id="akPopupCta" href="#shop">Shop Now</a></div></div></div>
+<div id="akOfferPopup" aria-hidden="true"><div class="ak-popup-card" role="dialog" aria-modal="true" aria-labelledby="akPopupHeading"><button class="ak-popup-close" id="akPopupClose" aria-label="Close offer">×</button><img class="ak-popup-image" id="akPopupImage" alt="Festival poster" loading="lazy" decoding="async" hidden><div class="ak-popup-content" id="akPopupContent"><div class="ak-popup-brand" id="akPopupBrand">AKARRA</div><h2 id="akPopupHeading">Festival Offer</h2><p id="akPopupSubheading">Bring home a little nostalgia</p><div class="ak-popup-discount" id="akPopupDiscount">Special offer</div><div class="ak-countdown" id="akPopupCountdown"><span><b>--</b>Days</span><span><b>--</b>Hours</span><span><b>--</b>Minutes</span><span><b>--</b>Seconds</span></div><a class="ak-popup-cta" id="akPopupCta" href="#shop">Shop Now</a></div></div></div>
 <div id="resetPanel" class="reset-panel">
   <div class="reset-box">
     <button class="reset-close" onclick="closePasswordReset()">×</button>
@@ -2916,8 +2916,17 @@ function showOfferPopup(){
   try{if(sessionStorage.getItem('akOfferPopupDismissed')===String(offer.id||offer.title||'active'))return;}catch(_){}
   const img=document.getElementById('akPopupImage');
   if(offer.popup_image_url){img.src=offer.popup_image_url;img.hidden=false;}else{img.removeAttribute('src');img.hidden=true;}
+  const imageOnly=offer.popup_mode==='image_only';
+  popup.classList.toggle('image-only',imageOnly);
+  const showPart=(id,enabled)=>{const el=document.getElementById(id);if(el)el.style.display=enabled?'':'none';};
+  showPart('akPopupBrand',!imageOnly && offer.popup_show_heading!==false);
+  showPart('akPopupHeading',!imageOnly && offer.popup_show_heading!==false);
+  showPart('akPopupSubheading',!imageOnly && offer.popup_show_subheading!==false);
+  showPart('akPopupDiscount',!imageOnly && offer.popup_show_discount!==false);
+  showPart('akPopupCountdown',!imageOnly && offer.popup_show_countdown!==false);
+  showPart('akPopupCta',!imageOnly && offer.popup_show_cta!==false);
   document.getElementById('akPopupHeading').textContent=offer.popup_heading||offer.title||'Festival Offer';
-  img.alt=offer.popup_heading||offer.title||'Festival offer';
+  img.alt=offer.popup_heading||offer.title||'Festival poster';
   document.getElementById('akPopupSubheading').textContent=offer.popup_subheading||offer.description||'';
   document.getElementById('akPopupDiscount').textContent=offer.coupon_code?`${offerDiscountLabel(offer)} · Code ${offer.coupon_code}`:offerDiscountLabel(offer);
   const cta=document.getElementById('akPopupCta');cta.textContent=offer.cta_text||'Shop Now';cta.href=offer.cta_url||'#shop';
@@ -3703,6 +3712,9 @@ body.ak-has-offer-banner .nav{top:44px}
 #akOfferPopup .ak-popup-card{position:relative;overflow:hidden;width:min(520px,100%);max-height:92vh;overflow-y:auto;border:2px solid #e9c77d;border-radius:22px;background:linear-gradient(145deg,#650b13,#a71925 60%,#4b0810);color:#fff;text-align:center;box-shadow:0 25px 80px #0008}
 #akOfferPopup .ak-popup-content{padding:30px 25px 25px}
 #akOfferPopup .ak-popup-image{width:100%;max-height:210px;object-fit:cover;display:block}
+#akOfferPopup.image-only .ak-popup-card{width:min(520px,100%);background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible}
+#akOfferPopup.image-only .ak-popup-image{width:100%;max-height:calc(92vh - 36px);height:auto;object-fit:contain;border-radius:12px}
+#akOfferPopup.image-only .ak-popup-content{display:none}
 #akOfferPopup .ak-popup-brand{font-size:12px;letter-spacing:.28em;margin-bottom:12px;color:#f3d99e}
 #akOfferPopup h2{font:normal clamp(34px,7vw,52px)/1.05 Georgia,serif;margin:5px 0 12px}
 #akOfferPopup p{margin:8px 0 18px;line-height:1.5}
