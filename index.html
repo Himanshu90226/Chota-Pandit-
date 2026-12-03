@@ -2608,15 +2608,25 @@ h2.section-title{letter-spacing:-.015em}
       </div>
 
       <div class="promo-box">
-        <div class="promo-title">Have a promo code?</div>
+        <div class="promo-title">Public coupon</div>
         <div class="promo-row">
-          <input id="promoCode" type="text" inputmode="text" autocomplete="off" placeholder="Discount code" aria-label="Discount code">
+          <input id="promoCode" type="text" inputmode="text" autocomplete="off" placeholder="Enter public coupon" aria-label="Public coupon">
           <button type="button" id="promoApplyBtn" onclick="applyPromoCode()">Apply</button>
           <button type="button" id="promoRemoveBtn" class="promo-remove" onclick="removePromoCode()" hidden>Remove</button>
         </div>
         <div class="promo-message" id="promoMessage" role="status" aria-live="polite"></div>
-        <div id="availableCoupons" class="available-coupons" hidden aria-label="Available promo codes"></div>
-        <div class="promo-discount" id="promoDiscountRow" hidden><span id="promoDiscountLabel">Discount</span><span id="promoDiscountAmount">- ₹0</span></div>
+        <div id="availableCoupons" class="available-coupons" hidden aria-label="Available public promo codes"></div>
+        <div class="promo-discount" id="promoDiscountRow" hidden><span id="promoDiscountLabel">Public coupon discount</span><span id="promoDiscountAmount">- ₹0</span></div>
+      </div>
+      <div class="promo-box">
+        <div class="promo-title">Influencer coupon</div>
+        <div class="promo-row">
+          <input id="influencerPromoCode" type="text" inputmode="text" autocomplete="off" placeholder="Enter influencer coupon" aria-label="Influencer coupon">
+          <button type="button" id="influencerPromoApplyBtn" onclick="applyInfluencerPromoCode()">Apply</button>
+          <button type="button" id="influencerPromoRemoveBtn" class="promo-remove" onclick="removeInfluencerPromoCode()" hidden>Remove</button>
+        </div>
+        <div class="promo-message" id="influencerPromoMessage" role="status" aria-live="polite"></div>
+        <div class="promo-discount" id="influencerPromoDiscountRow" hidden><span id="influencerPromoDiscountLabel">Influencer coupon discount</span><span id="influencerPromoDiscountAmount">- ₹0</span></div>
       </div>
 
       <button class="cart-btn" type="button" onclick="addToCart()">Buy now · <span id="cartPrice">₹699</span></button>
@@ -2743,7 +2753,8 @@ const PRICING = {
   },
   coupons: {}
 };
-let appliedCoupon = null;
+let appliedPublicCoupon = null;
+let appliedInfluencerCoupon = null;
 let storefrontStock = 100;
 let storefrontOffers = [];
 let activeStorefrontOffer = null;
@@ -2958,7 +2969,7 @@ function renderAvailableCoupons(){
   const host=document.getElementById('availableCoupons'); if(!host)return;
   const coupons=Object.entries(PRICING.coupons||{}).filter(([code,c])=>c.isPublic!==false);
   host.innerHTML='';
-  if(!coupons.length || appliedCoupon){host.hidden=true;return;}
+  if(!coupons.length || appliedPublicCoupon){host.hidden=true;return;}
   coupons.forEach(([code,c])=>{
     const type=String(c.discountType||'fixed').toLowerCase();
     const value=Number(c.discount||0);
@@ -3065,11 +3076,11 @@ function getQuantityDiscountPerUnit(quantity=qty){
 function getQuantityUnitPrice(){
   return Math.max(0, PRICING.sellingPrice - getQuantityDiscountPerUnit());
 }
-function getCouponDiscount(itemsTotal){
-  if(!appliedCoupon) return 0;
-  let value=Number(appliedCoupon.discount||0);
-  if(appliedCoupon.discountType==='percentage' || appliedCoupon.discountType==='percent') value=itemsTotal*value/100;
-  if(appliedCoupon.maxDiscount!=null && Number.isFinite(appliedCoupon.maxDiscount)) value=Math.min(value,appliedCoupon.maxDiscount);
+function getCouponDiscount(coupon,itemsTotal){
+  if(!coupon || itemsTotal<=0) return 0;
+  let value=Number(coupon.discount||0);
+  if(coupon.discountType==='percentage' || coupon.discountType==='percent') value=itemsTotal*value/100;
+  if(coupon.maxDiscount!=null && Number.isFinite(coupon.maxDiscount)) value=Math.min(value,coupon.maxDiscount);
   return Math.min(Math.max(0,Math.round(value)),itemsTotal);
 }
 function updatePrice(){
@@ -3081,7 +3092,9 @@ function updatePrice(){
   const itemsAtCurrentPrice = Math.max(0, qty * unitPrice);
   const quantityDiscount = qty * getQuantityDiscountPerUnit();
   const itemsAfterQuantityDiscount = Math.max(0, itemsAtCurrentPrice - quantityDiscount);
-  const couponDiscount = getCouponDiscount(itemsAfterQuantityDiscount);
+  const publicCouponDiscount = getCouponDiscount(appliedPublicCoupon,itemsAfterQuantityDiscount);
+  const influencerCouponDiscount = getCouponDiscount(appliedInfluencerCoupon,Math.max(0,itemsAfterQuantityDiscount-publicCouponDiscount));
+  const couponDiscount = publicCouponDiscount + influencerCouponDiscount;
   const finalPrice = Math.max(0, itemsAfterQuantityDiscount - couponDiscount);
   const deliveryFee = 0;
   const total = finalPrice;
@@ -3114,17 +3127,23 @@ function updatePrice(){
   const promoApplyBtn = document.getElementById('promoApplyBtn');
   const promoRemoveBtn = document.getElementById('promoRemoveBtn');
   if(promoRow && promoAmount && promoLabel){
-    if(appliedCoupon){
-      promoRow.hidden = false;
-      promoLabel.textContent = appliedCoupon.code + ' · Discount';
-      promoAmount.textContent = '- ' + f(couponDiscount);
-      if(promoApplyBtn) promoApplyBtn.hidden = true;
-      if(promoRemoveBtn) promoRemoveBtn.hidden = false;
-    } else {
-      promoRow.hidden = true;
-      if(promoApplyBtn) promoApplyBtn.hidden = false;
-      if(promoRemoveBtn) promoRemoveBtn.hidden = true;
-    }
+    promoRow.hidden = !appliedPublicCoupon || publicCouponDiscount<=0;
+    promoLabel.textContent = appliedPublicCoupon ? appliedPublicCoupon.code + ' · Public discount' : 'Public coupon discount';
+    promoAmount.textContent = '- ' + f(publicCouponDiscount);
+    if(promoApplyBtn) promoApplyBtn.hidden = !!appliedPublicCoupon;
+    if(promoRemoveBtn) promoRemoveBtn.hidden = !appliedPublicCoupon;
+  }
+  const influencerRow=document.getElementById('influencerPromoDiscountRow');
+  const influencerAmount=document.getElementById('influencerPromoDiscountAmount');
+  const influencerLabel=document.getElementById('influencerPromoDiscountLabel');
+  const influencerApplyBtn=document.getElementById('influencerPromoApplyBtn');
+  const influencerRemoveBtn=document.getElementById('influencerPromoRemoveBtn');
+  if(influencerRow && influencerAmount && influencerLabel){
+    influencerRow.hidden=!appliedInfluencerCoupon || influencerCouponDiscount<=0;
+    influencerLabel.textContent=appliedInfluencerCoupon ? appliedInfluencerCoupon.code+' · Influencer discount' : 'Influencer coupon discount';
+    influencerAmount.textContent='- '+f(influencerCouponDiscount);
+    if(influencerApplyBtn) influencerApplyBtn.hidden=!!appliedInfluencerCoupon;
+    if(influencerRemoveBtn) influencerRemoveBtn.hidden=!appliedInfluencerCoupon;
   }
 
   const customerDeliveryNote = document.getElementById('customerDeliveryNote');
@@ -3144,8 +3163,9 @@ function updatePrice(){
   const deliveryCouponLabel = document.getElementById('deliveryCouponLabel');
   const deliveryCouponDiscount = document.getElementById('deliveryCouponDiscount');
   if(deliveryCouponRow && deliveryCouponLabel && deliveryCouponDiscount){
-    deliveryCouponRow.hidden = !appliedCoupon || couponDiscount <= 0;
-    deliveryCouponLabel.textContent = appliedCoupon ? 'Promo code (' + appliedCoupon.code + ')' : 'Promo code discount';
+    deliveryCouponRow.hidden = couponDiscount <= 0;
+    const labels=[appliedPublicCoupon?.code,appliedInfluencerCoupon?.code].filter(Boolean);
+    deliveryCouponLabel.textContent = labels.length ? 'Coupons ('+labels.join(' + ')+')' : 'Coupon discount';
     deliveryCouponDiscount.textContent = '− ' + f(couponDiscount);
   }
   const paymentTotal = document.getElementById('paymentTotal');
@@ -3155,56 +3175,55 @@ function updatePrice(){
   window.panditMrpTotal = mrpTotal;
   window.panditQuantityDiscount = quantityDiscount;
   window.panditFestivalDiscount = festivalDiscount;
-  window.panditCouponCode = appliedCoupon ? appliedCoupon.code : '';
-  window.panditCouponInfluencer = appliedCoupon ? (appliedCoupon.influencerName || '') : '';
+  window.panditCouponCode = appliedInfluencerCoupon ? appliedInfluencerCoupon.code : (appliedPublicCoupon ? appliedPublicCoupon.code : '');
+  window.panditCouponInfluencer = appliedInfluencerCoupon ? (appliedInfluencerCoupon.influencerName || '') : '';
+  window.panditPublicCouponCode = appliedPublicCoupon ? appliedPublicCoupon.code : '';
+  window.panditInfluencerCouponCode = appliedInfluencerCoupon ? appliedInfluencerCoupon.code : '';
+  window.panditPublicCouponDiscount = publicCouponDiscount;
+  window.panditInfluencerCouponDiscount = influencerCouponDiscount;
   window.panditCouponDiscount = couponDiscount;
   window.panditDeliveryFee = 0;
 }
 
-function applyPromoCode(){
-  const input = document.getElementById('promoCode');
-  const message = document.getElementById('promoMessage');
-  const raw = input ? input.value.trim().toUpperCase() : '';
-  if(!raw){
-    if(message){ message.textContent = 'Enter a promo code.'; message.className = 'promo-message error'; }
-    return;
+function applyPromoCode(){ return applyCouponToSlot('public'); }
+function applyInfluencerPromoCode(){ return applyCouponToSlot('influencer'); }
+function applyCouponToSlot(slot){
+  const isInfluencer=slot==='influencer';
+  const input=document.getElementById(isInfluencer?'influencerPromoCode':'promoCode');
+  const message=document.getElementById(isInfluencer?'influencerPromoMessage':'promoMessage');
+  const raw=input?input.value.trim().toUpperCase():'';
+  const setMessage=(text,isError=false)=>{if(message){message.textContent=text;message.className='promo-message'+(isError?' error':'');}};
+  if(!raw){setMessage('Enter a coupon code.',true);return;}
+  const coupon=PRICING.coupons[raw];
+  if(!coupon){setMessage('This coupon code is not valid.',true);return;}
+  if(isInfluencer && coupon.isPublic!==false){setMessage('Enter a private influencer coupon here.',true);return;}
+  if(!isInfluencer && coupon.isPublic===false){setMessage('This is a private influencer code. Enter it in the Influencer Coupon field.',true);return;}
+  const existing=isInfluencer?appliedInfluencerCoupon:appliedPublicCoupon;
+  if(existing && existing.code!==raw){setMessage('Remove the currently applied coupon before replacing it.',true);return;}
+  if(coupon.expires && (Number.isFinite(new Date(coupon.expires).getTime()) ? new Date(coupon.expires).getTime()<Date.now() : Number.isFinite(new Date(String(coupon.expires).slice(0,10)+'T23:59:59').getTime()) && new Date(String(coupon.expires).slice(0,10)+'T23:59:59').getTime()<Date.now())){
+    setMessage('This coupon has expired.',true);return;
   }
-  const coupon = PRICING.coupons[raw];
-  if(!coupon){
-    appliedCoupon = null;
-    if(message){ message.textContent = 'This promo code is not valid.'; message.className = 'promo-message error'; }
-    updatePrice();
-    return;
-  }
-  if(coupon.expires && (Number.isFinite(new Date(coupon.expires).getTime()) ? new Date(coupon.expires).getTime() < Date.now() : Number.isFinite(new Date(String(coupon.expires).slice(0,10) + 'T23:59:59').getTime()) && new Date(String(coupon.expires).slice(0,10) + 'T23:59:59').getTime() < Date.now())){
-    appliedCoupon = null;
-    if(message){ message.textContent = 'This promo code has expired.'; message.className = 'promo-message error'; }
-    updatePrice();
-    return;
-  }
-  const currentItems = Math.max(0,qty * PRICING.sellingPrice - qty*getQuantityDiscountPerUnit());
-  if(currentItems < (coupon.minOrder || 0)){
-    appliedCoupon = null;
-    if(message){ message.textContent = 'This promo code is not available for this order.'; message.className = 'promo-message error'; }
-    updatePrice();
-    return;
-  }
-  appliedCoupon = {...coupon, code: raw};
-  if(input) input.value = raw;
-  if(message){
-    message.textContent = 'Promo code applied. Your discount is calculated in the order total.';
-    message.className = 'promo-message';
-  }
+  const currentItems=Math.max(0,qty*PRICING.sellingPrice-qty*getQuantityDiscountPerUnit());
+  if(currentItems<(coupon.minOrder||0)){setMessage('This coupon is not available for this order amount.',true);return;}
+  const applied={...coupon,code:raw};
+  if(isInfluencer) appliedInfluencerCoupon=applied; else appliedPublicCoupon=applied;
+  if(input)input.value=raw;
+  setMessage('Coupon applied. Its discount is added with the other coupon.');
   renderAvailableCoupons();
   updatePrice();
 }
 function removePromoCode(){
-  appliedCoupon = null;
-  const input = document.getElementById('promoCode');
-  const message = document.getElementById('promoMessage');
-  if(input) input.value = '';
-  if(message){ message.textContent = 'Promo code removed.'; message.className = 'promo-message'; }
-  renderAvailableCoupons();
+  appliedPublicCoupon=null;
+  const input=document.getElementById('promoCode'),message=document.getElementById('promoMessage');
+  if(input)input.value='';
+  if(message){message.textContent='Public coupon removed.';message.className='promo-message';}
+  renderAvailableCoupons();updatePrice();
+}
+function removeInfluencerPromoCode(){
+  appliedInfluencerCoupon=null;
+  const input=document.getElementById('influencerPromoCode'),message=document.getElementById('influencerPromoMessage');
+  if(input)input.value='';
+  if(message){message.textContent='Influencer coupon removed.';message.className='promo-message';}
   updatePrice();
 }
 
@@ -3254,6 +3273,10 @@ async function sendOrderRecord(status){
         coupon_discount: window.panditCouponDiscount || 0,
         coupon_code: window.panditCouponCode || null,
         coupon_influencer: window.panditCouponInfluencer || null,
+        public_coupon_code: window.panditPublicCouponCode || null,
+        influencer_coupon_code: window.panditInfluencerCouponCode || null,
+        public_coupon_discount: window.panditPublicCouponDiscount || 0,
+        influencer_coupon_discount: window.panditInfluencerCouponDiscount || 0,
         payment_status: 'pending',
         payment_method: 'Razorpay',
         order_status: 'pending',
