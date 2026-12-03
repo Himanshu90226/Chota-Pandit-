@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AKARRA Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f5f3f7;color:#222}
+button,input{font:inherit}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+.card{background:#fff;border-radius:18px;padding:28px;box-shadow:0 10px 35px rgba(0,0,0,.08)}
+.login-card{width:min(420px,100%)}
+.logo{font-size:30px;font-weight:800;letter-spacing:2px;text-align:center;margin-bottom:8px}
+.sub{text-align:center;color:#777;margin-bottom:24px}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 7px}
+input{width:100%;padding:13px 14px;border:1px solid #ddd;border-radius:10px;outline:none}
+input:focus{border-color:#8e2de2}
+.btn{width:100%;border:0;border-radius:10px;padding:13px 16px;background:#8e2de2;color:white;font-weight:700;cursor:pointer;margin-top:18px}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.msg{margin-top:14px;font-size:14px;text-align:center}
+.error{color:#c62828}.success{color:#2e7d32}
+#app{display:none}
+header{background:#fff;border-bottom:1px solid #eee;padding:15px 24px;display:flex;justify-content:space-between;align-items:center;gap:15px;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:1.5px}
+.logout{border:1px solid #ddd;background:white;padding:9px 14px;border-radius:9px;cursor:pointer}
+main{max-width:1200px;margin:auto;padding:25px 18px}
+h1{margin:0 0 20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-bottom:22px}
+.stat{background:white;border-radius:15px;padding:20px;box-shadow:0 5px 20px rgba(0,0,0,.05)}
+.stat small{color:#777}.stat strong{display:block;font-size:28px;margin-top:8px}
+.table-card{background:white;border-radius:15px;padding:18px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:800px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #eee;font-size:14px}
+th{font-size:12px;text-transform:uppercase;color:#777}
+.badge{display:inline-block;padding:5px 9px;border-radius:20px;background:#f0e7f8;color:#6a1b9a;font-size:12px}
+.empty{padding:35px;text-align:center;color:#777}
+.loading{color:#777}
+@media(max-width:700px){.stats{grid-template-columns:1fr}.stat strong{font-size:24px}header{padding:14px 16px}}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;padding:20px;overflow:auto}
+.modal-box{background:#fff;max-width:650px;margin:5vh auto;border-radius:18px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.modal-head h2{margin:0}
+.close-btn{border:0;background:#f3f3f3;width:36px;height:36px;border-radius:50%;font-size:24px;cursor:pointer}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.detail{background:#f8f7fa;padding:12px;border-radius:10px}
+.detail small{display:block;color:#777;margin-bottom:5px}
+.detail strong{word-break:break-word}
+.manage{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff}
+.order-link{border:0;background:none;color:#6a1b9a;font-weight:700;cursor:pointer;padding:0}
+@media(max-width:600px){.detail-grid{grid-template-columns:1fr}}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.tab{border:1px solid #ddd;background:#fff;padding:10px 15px;border-radius:10px;cursor:pointer;font-weight:700}
+.tab.active{background:#8e2de2;color:#fff;border-color:#8e2de2}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:20px}
+.section-head h1{margin:0 0 5px}
+.muted{color:#777;margin:0}
+.primary{border:0;background:#8e2de2;color:#fff;padding:11px 16px;border-radius:10px;font-weight:700;cursor:pointer}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.form-grid textarea{min-height:90px;resize:vertical}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.secondary{border:1px solid #ddd;background:#fff;padding:10px 15px;border-radius:9px;cursor:pointer}
+.danger{color:#b71c1c}
+.notify-banner{display:none;background:#efe4fa;border:1px solid #d9c2f2;color:#4c1d70;padding:12px 15px;border-radius:12px;margin:0 0 16px;font-weight:700}
+.tracking-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.tracking-fields input{width:100%;min-width:0}
+@media(max-width:600px){.tracking-fields{grid-template-columns:1fr}}
+.small-btn{border:1px solid #ddd;background:#fff;padding:7px 10px;border-radius:8px;cursor:pointer}
+@media(max-width:700px){.section-head{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}}
+
+/* AKARRA premium dashboard visual system */
+:root{--ink:#2b160d;--brown:#28160e;--cream:#f6efe4;--paper:#fffaf3;--line:#eadfce;--accent:#a45a2c;--muted:#84776b}
+body{background:#f5efe5;color:var(--ink);font-family:Inter,Arial,sans-serif}
+#app{display:none;min-height:100vh;grid-template-columns:224px minmax(0,1fr);grid-template-rows:62px 1fr;grid-template-areas:'side top' 'side main'}
+#app>header{grid-area:top;position:sticky;top:0;background:#fffaf3;border-bottom:1px solid var(--line);padding:12px 26px;z-index:6}
+#app>header .brand{font:29px Georgia,serif;letter-spacing:2px;color:#f3d2a9}
+#app>header .logout{border-color:var(--line);background:#fffaf3;color:var(--ink)}
+.sidebar{grid-area:side;background:linear-gradient(180deg,#25160f,#1a100b);color:#e7c8a3;min-height:100vh;padding:20px 14px;position:sticky;top:0;height:100vh}
+.sidebar-brand{font:30px Georgia,serif;letter-spacing:2px;padding:0 10px 24px;color:#f1d0a6}
+.side-nav{display:grid;gap:7px}.side-nav .tab{display:flex;align-items:center;gap:12px;text-align:left;border:0;background:transparent;color:#d8bea1;padding:13px 12px;border-radius:10px;font-size:13px;font-weight:500}.side-nav .tab:hover,.side-nav .tab.active{background:#3a291e;color:#fff5e7}.side-nav .tab.active{box-shadow:inset 3px 0 #d18a50}
+#app>main{grid-area:main;max-width:none;width:100%;margin:0;padding:25px 26px 40px;min-width:0}
+.tabs{display:none}.tab-content h1{font-size:27px;letter-spacing:-.5px;margin:0 0 4px}.section-head{margin-bottom:22px}.muted{color:var(--muted)}
+.dashboard-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.dashboard-heading p{margin:5px 0 0;color:#82786f;font-size:13px}.date-select{border:1px solid var(--line);background:#fffaf3;padding:10px 14px;border-radius:10px;color:var(--ink)}
+.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.stat{border:1px solid #eee5d9;background:#fffaf4;border-radius:13px;padding:18px;box-shadow:0 5px 18px #462b1608}.stat small{color:#684d3c;font-size:12px}.stat strong{font-size:27px;margin-top:8px;color:#25170f}.stat .delta{display:block;font-size:10px;color:#39844a;margin-top:7px}
+.notify-banner{background:#fff0dc;border:1px solid #f6d7b3;color:#43230f;padding:14px 17px;border-radius:13px;margin:0 0 16px;font-weight:500;line-height:1.5}
+.table-card{background:#fffaf4;border:1px solid #eee4d7;border-radius:14px;padding:17px;box-shadow:0 5px 18px #462b1607}.table-card h2{font-size:15px;font-weight:600;margin:0 0 16px}table{min-width:740px}th,td{border-bottom:1px solid #eee6dc;padding:13px 10px}th{font-size:11px;text-transform:none;color:#6f655b;font-weight:600}td{font-size:12px}.badge{background:#d7f0c9;color:#286d29}.primary,.btn{background:#35190d}.secondary,.small-btn{border-color:#dfd0bf;background:#fffaf3;color:#432414}.modal-box{background:#fffaf3}.detail{background:#f7efe4}
+.dashboard-lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.notification-card,.activity-card{background:#fffaf4;border:1px solid #eee4d7;border-radius:14px;padding:18px}.notification-card h3,.activity-card h3{font-size:14px;margin:0 0 7px}.notification-card p{font-size:12px;color:#817568;margin:0 0 16px}.setting-row{display:flex;gap:9px;align-items:flex-start;font-size:12px;margin:13px 0}.setting-row input{width:auto;margin:1px 0 0;accent-color:#35190d}.setting-row small{display:block;color:#8a7d70;margin-top:4px}.activity-item{display:grid;grid-template-columns:10px 90px 1fr;gap:10px;font-size:11px;padding:12px 0;border-bottom:1px solid #f0e7dc}.activity-dot{width:8px;height:8px;background:#3c9a49;border-radius:50%;margin-top:3px}.activity-time{color:#8a7d70}.feature-note{font-size:12px;color:#827568;line-height:1.6}.pill-paid{display:inline-block;border:1px solid #a5d68f;background:#dff2d6;color:#276c2c;border-radius:12px;padding:4px 8px;font-size:11px}.pill-pending{display:inline-block;border:1px solid #f3a36c;background:#fff0df;color:#85420f;border-radius:12px;padding:4px 8px;font-size:11px}
+@media(max-width:900px){#app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;grid-template-areas:'top' 'side' 'main'}.sidebar{position:relative;height:auto;min-height:0;padding:10px 12px}.sidebar-brand{display:none}.side-nav{display:flex;overflow:auto}.side-nav .tab{white-space:nowrap;padding:10px 12px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#app>main{padding:18px 12px}.dashboard-lower{grid-template-columns:1fr}#app>header{padding:12px 16px}}
+@media(max-width:500px){.stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:13px}.stat strong{font-size:22px}.dashboard-heading{align-items:flex-start;gap:10px}.dashboard-heading h1{font-size:23px}}
+
+
+/* Mobile-first alert badges and persistent notification inbox */
+.alert-bell{position:relative;border:1px solid #ead9ca;background:#fff8f0;color:#351b10;border-radius:12px;padding:10px 13px;font-weight:700;cursor:pointer;min-height:42px}
+.alert-count{position:absolute;right:-7px;top:-8px;min-width:21px;height:21px;padding:0 5px;border-radius:99px;background:#d92d20;color:#fff;border:2px solid #fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 6px #0002}
+.alert-count[hidden]{display:none!important}.tab .nav-badge{margin-left:auto;background:#d92d20;color:#fff;border-radius:99px;min-width:21px;height:21px;padding:0 6px;font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:800}.tab .nav-badge[hidden]{display:none!important}
+#alertDrawer{position:fixed;z-index:1000;right:16px;top:72px;width:min(410px,calc(100vw - 24px));max-height:75vh;overflow:auto;background:#fffaf4;border:1px solid #ead9ca;border-radius:18px;box-shadow:0 18px 60px #25140d35;padding:16px;display:none}
+#alertDrawer.open{display:block}.alert-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-16px;background:#fffaf4;padding:4px 0 12px;z-index:1}.alert-row{padding:12px 10px;border:1px solid #f0e3d7;border-radius:12px;margin:8px 0;background:white;cursor:pointer}.alert-row.unread{border-left:4px solid #d92d20;background:#fff4ed}.alert-row strong{display:block;font-size:14px;margin-bottom:4px}.alert-row small{color:#75675d}.alert-empty{padding:22px 8px;text-align:center;color:#776b62}.notice-pill{display:inline-flex;align-items:center;gap:6px;background:#fff0ed;color:#bd2419;border:1px solid #ffd0c8;padding:7px 10px;border-radius:99px;font-size:12px;font-weight:700}
+@media(max-width:640px){header{padding:12px 14px;gap:8px;flex-wrap:wrap}.brand{font-size:18px}header>div:last-child{gap:6px!important}.logout{padding:8px 10px;font-size:12px}main{padding:16px 10px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{padding:13px;border-radius:12px}.stat strong{font-size:22px}.table-card{padding:12px}.side-nav{gap:4px}.tab{font-size:13px}.alert-bell{padding:8px 11px}#alertDrawer{top:62px;right:8px;width:calc(100vw - 16px);max-height:80vh}}
+
+
+.crm-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(140px,1fr));gap:10px;margin:0 0 15px}
+.crm-toolbar input,.crm-toolbar select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fffaf3;color:var(--ink)}
+.crm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.crm-kpi{background:#fffaf4;border:1px solid #eee4d7;border-radius:12px;padding:14px}.crm-kpi small{color:var(--muted)}.crm-kpi strong{display:block;font-size:22px;margin-top:5px}
+.crm-actions{display:flex;gap:6px;flex-wrap:wrap}.crm-tag{display:inline-block;padding:4px 7px;margin:2px;border-radius:20px;background:#f0e6d9;color:#5a351f;font-size:11px}
+.crm-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.crm-profile-grid .full{grid-column:1/-1}.crm-profile-grid textarea{width:100%;min-height:90px;padding:11px;border:1px solid #dfd0bf;border-radius:9px;font:inherit;resize:vertical}.crm-note{padding:11px 0;border-bottom:1px solid #eee4d7}.crm-note small{display:block;color:var(--muted);margin-top:4px}
+@media(max-width:850px){.crm-toolbar{grid-template-columns:1fr 1fr}.crm-kpis{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.crm-toolbar{grid-template-columns:1fr}.crm-profile-grid{grid-template-columns:1fr}.crm-profile-grid .full{grid-column:auto}}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="login-wrap">
+  <div class="card login-card">
+    <div class="logo">AKARRA</div>
+    <div class="sub">Admin Panel</div>
+    <form id="loginForm">
+      <label>Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label>Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="loginBtn" class="btn" type="submit">Login</button>
+      <div id="loginMsg" class="msg"></div>
+    </form>
+  </div>
+</div>
+
+<div id="app">
+<div id="alertDrawer" aria-live="polite"><div class="alert-drawer-head"><strong>Notifications <span id="drawerUnreadCount" class="notice-pill">0 unread</span></strong><div style="display:flex;gap:6px"><button id="markAllRead" class="secondary" type="button">Mark all read</button><button id="closeAlertDrawer" class="secondary" type="button" aria-label="Close notifications">✕</button></div></div><div id="alertList"></div><p class="feature-note">Alerts stay in this browser until you clear/read them. For notifications when the admin page is fully closed, server-side push or email delivery must also be configured.</p></div>
+<aside class="sidebar"><div class="sidebar-brand">AKARRA</div><nav class="side-nav">
+  <button class="tab active" data-tab="dashboardTab">⌂ &nbsp; Dashboard</button>
+  <button class="tab" data-tab="dashboardTab">▣ &nbsp; Orders <span class="nav-badge" id="navOrderCount" hidden>0</span></button>
+  <button class="tab" data-tab="productsTab">♧ &nbsp; Products</button>
+  <button class="tab" data-tab="couponsTab">❀ &nbsp; Coupons</button>
+  <button class="tab" data-tab="influencerTab">♧ &nbsp; Influencer Reports</button>
+  <button class="tab" data-tab="customersTab">♙ &nbsp; Customers / CRM</button>
+  <button class="tab" data-tab="analyticsTab">▥ &nbsp; Analytics</button>
+  <button class="tab" data-tab="settingsTab">⚙ &nbsp; Settings</button>
+  <button class="tab" data-tab="offersTab">✧ &nbsp; Offers</button>
+</nav></aside>
+<header>
+  <div class="brand">AKARRA</div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+    <button id="alertBell" class="alert-bell" type="button" aria-label="Open notifications" title="Unread notifications">🔔 <span id="alertBellCount" class="alert-count" hidden>0</span></button>
+    <a href="./index.html" class="logout" style="display:inline-block;text-decoration:none;color:inherit">View Storefront ↗</a>
+    <button id="logoutBtn" class="logout">Logout</button>
+  </div>
+</header>
+<main>
+  <div class="tabs" style="display:none">
+    <button class="tab active" data-tab="dashboardTab">Dashboard</button>
+    <button class="tab" data-tab="productsTab">Products</button>
+    <button class="tab" data-tab="offersTab">Offers</button>
+    <button class="tab" data-tab="couponsTab">Coupons</button>
+  </div>
+
+  <section id="dashboardTab" class="tab-content">
+  <div class="dashboard-heading"><div><h1>Dashboard</h1><p>Here's what's happening with your store.</p></div><div style="display:flex;gap:8px;align-items:center"><select class="date-select" aria-label="Date range"><option>Today</option><option>7 days</option><option>30 days</option></select><button class="secondary" type="button" onclick="loadDashboard()">↻ Refresh</button></div></div>
+  <div id="newOrderNotice" class="notify-banner" role="status" style="display:none"></div>
+  <div class="stats">
+    <div class="stat"><small>Total Orders</small><strong id="totalOrders">—</strong><span class="delta">↑ Live store data</span></div>
+    <div class="stat"><small>Paid Orders</small><strong id="paidOrders">—</strong><span class="delta">✓ Verified payments</span></div>
+    <div class="stat"><small>Pending Orders</small><strong id="pendingOrders">—</strong><span class="delta" style="color:#9b6b3d">Needs attention</span></div>
+    <div class="stat"><small>Total Revenue</small><strong id="revenue">—</strong><span class="delta">↑ Paid orders only</span></div>
+  </div>
+  <div style="display:flex;gap:9px;flex-wrap:wrap;margin:0 0 14px"><button class="primary" type="button" onclick="enableOrderNotifications()">♧ Enable order alerts</button><button class="secondary" type="button" onclick="window.testOrderAlert&&window.testOrderAlert()">Test notification</button></div>
+  <div class="table-card">
+    <h2>Recent Orders &nbsp; <span style="background:#6d371c;color:#fff;border-radius:12px;padding:3px 7px;font-size:11px" id="recentOrderCount">0</span></h2>
+    <div id="ordersArea" class="loading">Loading orders…</div>
+  </div>
+  <div class="dashboard-lower">
+    <section class="notification-card"><h3>♧ &nbsp; Order Notifications</h3><p>Get real-time alerts for new orders.</p>
+      <label class="setting-row"><input id="browserNotifyPref" type="checkbox" checked><span>Browser notification<small>Show popup when a new order arrives</small></span></label>
+      <label class="setting-row"><input id="soundNotifyPref" type="checkbox" checked><span>Sound alert<small>Play a sound for new orders</small></span></label>
+      <label class="setting-row"><input id="emailNotifyPref" type="checkbox"><span>Email notification<small>Email alerts require a configured server-side email function</small></span></label>
+      <p class="feature-note">Red badges + notification inbox save unread alerts on this device. Browser popups require permission. For alerts when this page is fully closed, configure server-side push or email delivery.</p>
+    </section>
+    <section class="activity-card"><h3>Recent Activity</h3><div id="activityArea"><div class="activity-item"><span class="activity-dot"></span><span class="activity-time">Now</span><span>Admin panel loaded. Recent order activity will appear here.</span></div></div></section>
+  </div>
+  </section>
+
+  <section id="productsTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Products</h1><p class="muted">Manage products, pricing, stock and visibility.</p></div><button class="primary" onclick="openProductForm()">+ Add Product</button></div>
+    <div id="productsArea" class="table-card">Loading products…</div>
+  </section>
+
+  <section id="offersTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Offers</h1><p class="muted">Create and manage promotional offers.</p></div><button class="primary" onclick="openOfferForm()">+ Add Offer</button></div>
+    <div id="offersArea" class="table-card">Loading offers…</div>
+  </section>
+
+  <section id="couponsTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Coupons</h1><p class="muted">Manage coupon codes and discounts.</p></div><button class="primary" onclick="openCouponForm()">+ Add Coupon</button></div>
+    <div id="couponsArea" class="table-card">Loading coupons…</div>
+  </section>
+  <section id="influencerTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Influencer Reports</h1><p class="muted">Coupon-wise orders, paid sales, customer details and date-wise performance.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="loadInfluencerReports()">↻ Refresh</button><button class="primary" onclick="exportInfluencerReport()">Export CSV</button></div></div>
+    <div class="crm-toolbar" style="grid-template-columns:repeat(3,minmax(140px,1fr))">
+      <div><label>From date</label><input type="date" id="influencerFrom"></div>
+      <div><label>To date</label><input type="date" id="influencerTo"></div>
+      <div><label>Influencer / coupon</label><select id="influencerFilter"><option value="all">All influencers & coupons</option></select></div>
+    </div>
+    <div id="influencerKpis" class="stats"></div>
+    <div class="table-card"><h2>Coupon performance</h2><div id="influencerSummary">Loading report…</div></div>
+    <div class="table-card" style="margin-top:14px"><h2>Date-wise sales</h2><div id="influencerDates">Select a date range or view all dates.</div></div>
+    <div class="table-card" style="margin-top:14px"><h2>Customer & order details</h2><div id="influencerOrders">Loading report…</div></div>
+    <p class="feature-note" style="margin-top:12px">Paid revenue counts only orders with payment status Paid. Cancelled/refunded orders remain visible but are excluded from paid sales totals. Customer details are visible only in the secured admin panel.</p>
+  </section>
+  <section id="customersTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Customers / CRM</h1><p class="muted">Customer profiles, order history, notes, tags, follow-ups and WhatsApp shortcuts.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="loadCRM()">Refresh</button><button class="primary" onclick="exportCustomersCsv()">Export CSV</button></div></div>
+    <div class="crm-kpis"><div class="crm-kpi"><small>Total customers</small><strong id="crmTotal">—</strong></div><div class="crm-kpi"><small>Repeat customers</small><strong id="crmRepeat">—</strong></div><div class="crm-kpi"><small>Customer sales (paid)</small><strong id="crmSales">—</strong></div><div class="crm-kpi"><small>Follow-ups due</small><strong id="crmDue">—</strong></div></div>
+    <div class="crm-toolbar"><input id="crmSearch" placeholder="Search name, phone, email or customer ID" oninput="renderCRMTable()"><select id="crmSegment" onchange="renderCRMTable()"><option value="all">All customers</option><option value="new">New customers</option><option value="repeat">Repeat customers</option><option value="vip">VIP customers</option><option value="followup">Follow-up due</option><option value="complaint">Complaint tag</option></select><select id="crmTagFilter" onchange="renderCRMTable()"><option value="all">All tags</option><option value="New Customer">New Customer</option><option value="Repeat Customer">Repeat Customer</option><option value="VIP">VIP</option><option value="Bulk Buyer">Bulk Buyer</option><option value="Complaint">Complaint</option><option value="Enquiry">Enquiry</option></select><select id="crmSort" onchange="renderCRMTable()"><option value="recent">Recent order first</option><option value="spend">Highest spending</option><option value="orders">Most orders</option><option value="name">Name A–Z</option></select></div>
+    <div id="crmMigrationNotice" class="notify-banner" style="display:none"></div><div id="customersArea" class="table-card">Loading customer records…</div>
+  </section>
+  <div id="crmModal" class="modal"><div class="modal-box" style="max-width:820px"><div class="modal-head"><h2 id="crmModalTitle">Customer Profile</h2><button class="close-btn" onclick="closeCRMModal()">×</button></div><div id="crmModalBody">Loading…</div></div></div>
+  <section id="analyticsTab" class="tab-content" style="display:none"><div class="section-head"><div><h1>Sales Analytics</h1><p class="muted">Summary calculated from orders returned by your current Supabase policies.</p></div><button class="secondary" onclick="loadDashboard()">Refresh data</button></div><div id="analyticsArea" class="stats"></div><div class="table-card"><h2>Order status breakdown</h2><div id="statusBreakdown" class="feature-note">Load dashboard data to see status breakdown.</div></div></section>
+  <section id="settingsTab" class="tab-content" style="display:none"><div class="section-head"><div><h1>Settings & Integrations</h1><p class="muted">Check the status of customer communications and notifications.</p></div></div><div class="table-card"><h2>Order notifications</h2><p class="feature-note">Enable browser permission and then start live order alerts from Dashboard. Browser alerts require this page to remain open.</p><button class="primary" onclick="enableOrderNotifications()">Enable browser alerts</button><hr style="border:0;border-top:1px solid #eee;margin:20px 0"><h2>Customer order tracking</h2><p class="feature-note">Customer tracking page: <a href="./track.html" target="_blank">Open Track My Order ↗</a>. The secure <code>order-track</code> Supabase Edge Function must be deployed.</p><h2>Payments</h2><p class="feature-note">Payment status should be updated only by verified Razorpay server-side confirmation. Do not manually mark payments as paid from this dashboard.</p><h2>Security</h2><p class="feature-note">Admin access depends on Supabase Auth and database Row Level Security (RLS). Never place service-role keys or Razorpay secrets in browser code.</p></div></section>
+
+  <div id="manageModal" class="modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2 id="manageTitle">Add</h2>
+        <button class="close-btn" onclick="closeManage()">×</button>
+      </div>
+      <div id="manageBody"></div>
+    </div>
+  </div>
+
+  <div id="orderModal" class="modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Order Details</h2>
+        <button id="closeModal" class="close-btn">×</button>
+      </div>
+      <div id="orderDetails">Loading…</div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://fvmfvhzsfmxjioexsrrs.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Rgc4WSPTrO08VozVdW5bcw_Wg5K1gly';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+const loginScreen = document.getElementById('loginScreen');
+const app = document.getElementById('app');
+const loginForm = document.getElementById('loginForm');
+const loginBtn = document.getElementById('loginBtn');
+const loginMsg = document.getElementById('loginMsg');
+
+function showLogin(message='', error=true){
+  loginScreen.style.display='grid';
+  app.style.display='none';
+  loginMsg.textContent=message;
+  loginMsg.className='msg '+(error?'error':'success');
+}
+function showApp(){
+  loginScreen.style.display='none';
+  app.style.display='grid';
+  startOrderRealtime();
+  renderAlertInbox();
+}
+function money(n){
+  return '₹'+Number(n||0).toLocaleString('en-IN');
+}
+
+async function loadDashboard(){
+  const area=document.getElementById('ordersArea');
+  area.innerHTML='<div class="loading">Loading orders…</div>';
+
+  const {data:orders,error}=await supabaseClient
+    .from('orders')
+    .select('id,order_number,customer_id,subtotal,discount,coupon_discount,total_amount,payment_status,order_status,is_test_order,tracking_number,tracking_url,created_at')
+    .order('created_at',{ascending:false})
+    .limit(50);
+
+  if(error){
+    console.error(error);
+    document.getElementById('totalOrders').textContent='—';
+    document.getElementById('pendingOrders').textContent='—';
+    document.getElementById('revenue').textContent='—';
+    area.innerHTML='<div class="empty">Orders cannot be read yet. Check Supabase RLS.</div>';
+    return;
+  }
+
+  const rows=orders||[];
+  const businessRows=rows.filter(o=>!o.is_test_order);
+  const customerIds=[...new Set(rows.map(o=>o.customer_id).filter(Boolean))];
+  let customers=[];
+
+  if(customerIds.length){
+    const customerResult=await supabaseClient
+      .from('customers')
+      .select('id,name,email,phone,address,city,state,pincode')
+      .in('id',customerIds);
+    if(customerResult.error){
+      console.error(customerResult.error);
+    }else{
+      customers=customerResult.data||[];
+    }
+  }
+
+  const customerMap=Object.fromEntries(customers.map(c=>[c.id,c]));
+  const ca=document.getElementById('customersArea');
+  if(ca){ca.innerHTML=customers.length?`<table><thead><tr><th>Customer</th><th>Email</th><th>Phone</th><th>City</th></tr></thead><tbody>${customers.map(c=>`<tr><td>${escapeHtml(c.name||'—')}</td><td>${escapeHtml(c.email||'—')}</td><td>${escapeHtml(c.phone||'—')}</td><td>${escapeHtml(c.city||'—')}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No customer records available for the current order list.</div>';}
+  const analytics=document.getElementById('analyticsArea');if(analytics){analytics.innerHTML=`<div class="stat"><small>Paid Revenue</small><strong>${money(businessRows.filter(o=>String(o.payment_status||'').toLowerCase()==='paid').reduce((a,o)=>a+Number(o.total_amount||0),0))}</strong></div><div class="stat"><small>Average Order Value</small><strong>${money(businessRows.length?businessRows.reduce((a,o)=>a+Number(o.total_amount||0),0)/businessRows.length:0)}</strong></div><div class="stat"><small>Customers</small><strong>${customers.length}</strong></div><div class="stat"><small>Delivered</small><strong>${businessRows.filter(o=>String(o.order_status||'').toLowerCase()==='delivered').length}</strong></div>`;}
+  const breakdown=document.getElementById('statusBreakdown');if(breakdown){const statuses=['pending','confirmed','packed','shipped','delivered','cancelled'];breakdown.innerHTML=statuses.map(st=>`<span style="display:inline-block;margin:5px 8px 5px 0;padding:8px 11px;border:1px solid #eadfce;border-radius:9px;background:#fff8ef">${st[0].toUpperCase()+st.slice(1)}: <strong>${businessRows.filter(o=>String(o.order_status||'pending').toLowerCase()===st).length}</strong></span>`).join('');}
+  const activity=document.getElementById('activityArea');if(activity){activity.innerHTML=rows.slice(0,4).map((o,i)=>`<div class="activity-item"><span class="activity-dot" style="background:${i===0?'#399b49':i===1?'#a48a73':'#d67a36'}"></span><span class="activity-time">${o.created_at?new Date(o.created_at).toLocaleString('en-IN',{hour:'numeric',minute:'2-digit',day:'numeric',month:'short'}):'Recent'}</span><span>Order ${escapeHtml(o.order_number||'—')} · ${escapeHtml(o.payment_status||'pending')} · ${money(o.total_amount)}</span></div>`).join('')||'<p class="feature-note">No recent activity.</p>';}
+
+  document.getElementById('totalOrders').textContent=businessRows.length;
+  document.getElementById('navOrderCount').textContent=businessRows.length;document.getElementById('recentOrderCount').textContent=businessRows.length;
+  document.getElementById('paidOrders').textContent=businessRows.filter(o=>String(o.payment_status||'').toLowerCase()==='paid').length;
+  document.getElementById('pendingOrders').textContent=businessRows.filter(o=>String(o.order_status||'').toLowerCase()==='pending').length;
+  document.getElementById('revenue').textContent=money(
+    businessRows.filter(o=>String(o.payment_status||'').toLowerCase()==='paid')
+      .reduce((s,o)=>s+Number(o.total_amount||0),0)
+  );
+
+  if(!rows.length){
+    area.innerHTML='<div class="empty">No orders found.</div>';
+    return;
+  }
+
+  area.innerHTML=`<table>
+    <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>${rows.map(o=>{
+      const c=customerMap[o.customer_id]||{};
+      return `<tr>
+        <td><button class="order-link" onclick="openOrder('${escapeHtml(o.id)}')">${escapeHtml(o.order_number||'-')}</button></td>
+        <td>${escapeHtml(c.name||'—')}</td>
+        <td>${money(o.total_amount)}</td>
+        <td>
+          <select onchange="updateOrder('${escapeHtml(o.id)}', null, this.value)">
+            <option value="pending" ${o.payment_status==='pending'?'selected':''}>Pending</option>
+            <option value="paid" ${o.payment_status==='paid'?'selected':''}>Paid</option>
+          </select>
+        </td>
+        <td>
+          <select onchange="updateOrder('${escapeHtml(o.id)}', this.value, null)">
+            <option value="test_order" ${o.is_test_order?'selected':''}>Test Order (exclude from totals)</option>${['pending','confirmed','packed','shipped','delivered'].map(s=>`<option value="${s}" ${!o.is_test_order&&String(o.order_status||'pending')===s?'selected':''}>${s.charAt(0).toUpperCase()+s.slice(1)}</option>`).join('')}
+          </select>
+        </td>
+        <td>${o.created_at?new Date(o.created_at).toLocaleString('en-IN'):'-'}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+
+  window.adminOrders=rows;
+  window.adminCustomers=customerMap;
+}
+
+window.openOrder=async function(id){
+  const o=(window.adminOrders||[]).find(x=>x.id===id);
+  if(!o)return;
+  const c=(window.adminCustomers||{})[o.customer_id]||{};
+  document.getElementById('orderDetails').innerHTML=`
+    <div class="detail-grid">
+      <div class="detail"><small>Order ID</small><strong>${escapeHtml(o.order_number||'-')}</strong></div>
+      <div class="detail"><small>Order Total</small><strong>${money(o.total_amount)}</strong></div>
+      <div class="detail"><small>Name</small><strong>${escapeHtml(c.name||'-')}</strong></div>
+      <div class="detail"><small>Phone</small><strong>${escapeHtml(c.phone||'-')}</strong></div>
+      <div class="detail"><small>Email</small><strong>${escapeHtml(c.email||'-')}</strong></div>
+      <div class="detail"><small>PIN</small><strong>${escapeHtml(c.pincode||'-')}</strong></div>
+      <div class="detail"><small>City</small><strong>${escapeHtml(c.city||'-')}</strong></div>
+      <div class="detail"><small>State</small><strong>${escapeHtml(c.state||'-')}</strong></div>
+      <div class="detail" style="grid-column:1/-1"><small>Address</small><strong>${escapeHtml(c.address||'-')}</strong></div>
+      <div class="detail"><small>Payment</small><strong>${escapeHtml(o.payment_status||'pending')}</strong></div>
+      <div class="detail"><small>Status</small><strong>${escapeHtml(o.order_status||'pending')}</strong></div>
+    </div>
+    <div style="margin-top:15px;color:#666;font-size:13px">
+      Subtotal: ${money(o.subtotal)} · Discount: ${money(o.discount)} · Coupon discount: ${money(o.coupon_discount)}
+    </div>
+    <h3 style="margin:20px 0 6px">Shipping & tracking</h3>
+    <div class="tracking-fields">
+      <div><label for="trackingNumber">Tracking number</label><input id="trackingNumber" value="${escapeAttr(o.tracking_number||'')}" placeholder="Courier tracking ID"></div>
+      <div><label for="trackingUrl">Tracking URL</label><input id="trackingUrl" type="url" value="${escapeAttr(o.tracking_url||'')}" placeholder="https://courier-tracking-link"></div>
+    </div>
+    <button class="primary" style="margin-top:12px" onclick="saveTracking('${escapeAttr(o.id)}')">Save tracking details</button>
+    <button class="secondary" style="margin-top:12px" onclick="copyTrackingMessage('${escapeAttr(o.id)}')">Copy customer tracking message</button>
+    <div id="trackingMsg" class="msg" aria-live="polite"></div>`;
+  document.getElementById('orderModal').style.display='block';
+};
+
+window.updateOrder=async function(id,status,payment){
+  const patch={};
+  if(status==='test_order'){patch.is_test_order=true;}
+  else if(status){patch.order_status=status;patch.is_test_order=false;}
+  if(payment) patch.payment_status=payment;
+  if(!Object.keys(patch).length)return;
+
+  const {error}=await supabaseClient.from('orders').update(patch).eq('id',id);
+  if(error){
+    console.error(error);
+    alert('Update failed. Supabase admin UPDATE policy is not configured yet.');
+    await loadDashboard();
+    return;
+  }
+  await loadDashboard();
+};
+
+window.saveTracking=async function(id){
+  const tracking_number=document.getElementById('trackingNumber').value.trim()||null;
+  const tracking_url=document.getElementById('trackingUrl').value.trim()||null;
+  if(tracking_url && !/^https:\/\//i.test(tracking_url)){
+    const msg=document.getElementById('trackingMsg');msg.textContent='Tracking URL must start with https://';msg.className='msg error';return;
+  }
+  const {error}=await supabaseClient.from('orders').update({tracking_number,tracking_url,updated_at:new Date().toISOString()}).eq('id',id);
+  const msg=document.getElementById('trackingMsg');
+  if(error){msg.textContent='Save failed: '+error.message;msg.className='msg error';return;}
+  const o=(window.adminOrders||[]).find(x=>x.id===id);if(o){o.tracking_number=tracking_number;o.tracking_url=tracking_url;}
+  msg.textContent='Tracking details saved.';msg.className='msg success';
+  await loadDashboard();
+};
+window.copyTrackingMessage=function(id){
+  const o=(window.adminOrders||[]).find(x=>x.id===id);if(!o)return;
+  const c=(window.adminCustomers||{})[o.customer_id]||{};
+  const url=o.tracking_url||('https://akarra.online/track.html');
+  const message=`Hi ${c.name||'there'}, your AKARRA order ${o.order_number} is now ${o.order_status||'pending'}.\nTracking number: ${o.tracking_number||'Not added yet'}\nTrack your order: ${url}\nThank you for shopping with AKARRA.`;
+  navigator.clipboard?.writeText(message).then(()=>{const m=document.getElementById('trackingMsg');m.textContent='Tracking message copied. Paste it into WhatsApp.';m.className='msg success';}).catch(()=>prompt('Copy this message:',message));
+};
+let orderAlertChannel=null;
+const ALERT_STORE_KEY='akarra_admin_alerts_v2';
+const ALERT_SEEN_KEY='akarra_admin_seen_order_ids_v2';
+let alertItems=[];
+try{alertItems=JSON.parse(localStorage.getItem(ALERT_STORE_KEY)||'[]');if(!Array.isArray(alertItems))alertItems=[];}catch(e){alertItems=[];}
+function persistAlerts(){try{localStorage.setItem(ALERT_STORE_KEY,JSON.stringify(alertItems.slice(0,100)));}catch(e){}}
+function unreadAlerts(){return alertItems.filter(a=>!a.read).length;}
+function updateAlertBadges(){
+ const count=unreadAlerts();
+ ['alertBellCount','navOrderCount','recentOrderCount','drawerUnreadCount'].forEach(id=>{
+  const el=document.getElementById(id);if(!el)return;
+  if(id==='drawerUnreadCount'){el.textContent=count+' unread';return;}
+  if(id==='recentOrderCount'){el.textContent=document.getElementById('totalOrders')?.textContent||'0';return;}
+  el.textContent=count>99?'99+':String(count);el.hidden=count===0;
+ });
+ const bell=document.getElementById('alertBell');if(bell)bell.setAttribute('aria-label',count?`${count} unread notifications`:'No unread notifications');
+}
+function renderAlertInbox(){
+ const box=document.getElementById('alertList');if(!box)return;
+ if(!alertItems.length){box.innerHTML='<div class="alert-empty">No notifications yet. New orders will appear here.</div>';updateAlertBadges();return;}
+ box.innerHTML=alertItems.slice(0,50).map(a=>`<div class="alert-row ${a.read?'':'unread'}" data-alert-id="${escapeHtml(a.id)}"><strong>${a.read?'':'🔴 '}${escapeHtml(a.title)}</strong><div>${escapeHtml(a.body)}</div><small>${escapeHtml(a.time||'Just now')}${a.read?' · Read':' · Unread'}</small></div>`).join('');
+ box.querySelectorAll('[data-alert-id]').forEach(el=>el.addEventListener('click',()=>{const a=alertItems.find(x=>x.id===el.dataset.alertId);if(a){a.read=true;persistAlerts();renderAlertInbox();}}));
+ updateAlertBadges();
+}
+function addAdminAlert(order){
+ const oid=String(order.id||order.order_number||Date.now());
+ if(alertItems.some(a=>a.orderId===oid&&a.type==='new-order'))return;
+ const body=`${order.order_number||'New order'} · ${money(order.total_amount)} · Payment: ${order.payment_status||'pending'}`;
+ alertItems.unshift({id:'alert-'+oid+'-'+Date.now(),orderId:oid,type:'new-order',title:'New order received',body,time:new Date().toLocaleString('en-IN'),read:false});
+ persistAlerts();renderAlertInbox();
+ const notice=document.getElementById('newOrderNotice');if(notice){notice.textContent='🔔 New order: '+body;notice.style.display='block';}
+ if(document.getElementById('soundNotifyPref')?.checked){try{const C=window.AudioContext||window.webkitAudioContext;if(C){const c=new C(),osc=c.createOscillator(),g=c.createGain();osc.connect(g);g.connect(c.destination);osc.frequency.value=880;g.gain.value=.07;osc.start();osc.stop(c.currentTime+.22);}}catch(e){}}
+ if(document.getElementById('browserNotifyPref')?.checked&&'Notification' in window&&Notification.permission==='granted'){
+   try{const n=new Notification('AKARRA · New order received',{body,tag:'akarra-'+oid,renotify:false});n.onclick=()=>{window.focus();document.getElementById('alertDrawer')?.classList.add('open');n.close();};}catch(e){console.warn('Browser notification failed',e);}
+ }
+}
+function startOrderRealtime(){
+ if(orderAlertChannel)return;
+ orderAlertChannel=supabaseClient.channel('akarra-admin-new-orders-v2')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'orders'},async(payload)=>{
+    const o=payload.new||{};if(!o.is_test_order)addAdminAlert(o);
+    try{await loadDashboard();}catch(e){console.error(e);}
+  })
+  .subscribe(status=>{
+    const notice=document.getElementById('newOrderNotice');
+    if(status==='SUBSCRIBED'&&notice){notice.textContent='🟢 Live order feed connected. Keep this admin page open for instant alerts.';notice.style.display='block';}
+    if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){if(notice){notice.textContent='⚠️ Live alerts disconnected. Refresh this page and check Supabase Realtime settings.';notice.style.display='block';}}
+  });
+}
+window.enableOrderNotifications=async function(){
+  if(!('Notification' in window)){alert('This browser does not support browser notifications. In-app red badges will still work while this page is open.');startOrderRealtime();return;}
+  if(!window.isSecureContext){alert('Mobile notifications ke liye website HTTPS par open honi chahiye.');return;}
+  try{const permission=await Notification.requestPermission();
+    if(permission!=='granted'){alert('Browser settings mein AKARRA ke notifications Allow karo.');startOrderRealtime();return;}
+    localStorage.setItem('akarra_browser_notifications','on');startOrderRealtime();
+    if(alertItems.length===0){new Notification('AKARRA alerts enabled',{body:'New order alerts are enabled on this device.'});}
+    alert('Browser notifications enabled on this device. Page open/background mein alerts aa sakte hain; fully closed page ke liye push/email backend chahiye.');
+  }catch(e){console.error(e);alert('Notification permission enable nahi ho payi. Browser/site settings check karo.');}
+};
+window.testOrderAlert=function(){addAdminAlert({id:'test-'+Date.now(),order_number:'TEST-NOTIFICATION',total_amount:0,payment_status:'test'});const n=document.getElementById('newOrderNotice');if(n){n.textContent='🔔 Test alert created. Check red badge and notification inbox.';n.style.display='block';}if('Notification'in window&&Notification.permission==='granted'&&document.getElementById('browserNotifyPref')?.checked){try{new Notification('AKARRA test alert',{body:'Your notification setup is responding.'});}catch(e){}}};
+// CRM module: uses existing customers/orders plus optional CRM metadata tables.
+window.crmCustomers=[]; window.crmProfiles={}; window.crmOrders=[]; window.crmActivity={}; window.crmTablesReady=false;
+function crmDate(v){if(!v)return '—';const d=new Date(v);return isNaN(d)?'—':d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}
+function crmCustomerStats(c){const orders=(window.crmOrders||[]).filter(o=>!o.is_test_order&&String(o.customer_id||'')===String(c.id));const paid=orders.filter(o=>String(o.payment_status||'').toLowerCase()==='paid');return {orders:orders.length,spend:paid.reduce((n,o)=>n+Number(o.total_amount||0),0),last:orders.map(o=>o.created_at).filter(Boolean).sort().reverse()[0]||null};}
+window.loadCRM=async function(){
+ const area=document.getElementById('customersArea'); if(!area)return; area.innerHTML='<div class="loading">Loading CRM records…</div>';
+ const [customerRes,orderRes,profileRes]=await Promise.all([
+  supabaseClient.from('customers').select('id,name,email,phone,address,city,state,pincode').order('name',{ascending:true}).limit(5000),
+  supabaseClient.from('orders').select('id,order_number,customer_id,total_amount,payment_status,order_status,is_test_order,created_at,tracking_number,tracking_url').order('created_at',{ascending:false}).limit(5000),
+  supabaseClient.from('customer_crm_profiles').select('customer_id,tags,follow_up_at,follow_up_status,updated_at')
+ ]);
+ if(customerRes.error){area.innerHTML='<div class="empty">Customer records could not be loaded. Check Supabase RLS: '+escapeHtml(customerRes.error.message)+'</div>';return;}
+ window.crmCustomers=customerRes.data||[]; window.crmOrders=orderRes.error?[]:(orderRes.data||[]); window.crmProfiles={};
+ if(profileRes.error){window.crmTablesReady=false;const n=document.getElementById('crmMigrationNotice');n.style.display='block';n.textContent='Basic customer and order view is available. Run the included AKARRA CRM SQL migration in Supabase to enable persistent tags, follow-ups and notes.';}else{window.crmTablesReady=true;(profileRes.data||[]).forEach(p=>window.crmProfiles[p.customer_id]=p);document.getElementById('crmMigrationNotice').style.display='none';}
+ const repeat=window.crmCustomers.filter(c=>crmCustomerStats(c).orders>1).length;
+ const sales=window.crmOrders.filter(o=>!o.is_test_order&&String(o.payment_status||'').toLowerCase()==='paid').reduce((n,o)=>n+Number(o.total_amount||0),0);
+ const due=Object.values(window.crmProfiles).filter(p=>p.follow_up_at&&new Date(p.follow_up_at)<=new Date()&&p.follow_up_status!=='Resolved').length;
+ document.getElementById('crmTotal').textContent=window.crmCustomers.length;document.getElementById('crmRepeat').textContent=repeat;document.getElementById('crmSales').textContent=money(sales);document.getElementById('crmDue').textContent=due;
+ renderCRMTable();
+};
+window.renderCRMTable=function(){
+ const area=document.getElementById('customersArea');if(!area)return;
+ const q=(document.getElementById('crmSearch')?.value||'').trim().toLowerCase(),seg=document.getElementById('crmSegment')?.value||'all',tag=document.getElementById('crmTagFilter')?.value||'all',sort=document.getElementById('crmSort')?.value||'recent';
+ let rows=(window.crmCustomers||[]).map(c=>{const st=crmCustomerStats(c),p=window.crmProfiles[c.id]||{},tags=Array.isArray(p.tags)?p.tags:[];return {...c,_stats:st,_profile:p,_tags:tags};});
+ rows=rows.filter(c=>{const hay=[c.name,c.email,c.phone,c.id].join(' ').toLowerCase();if(q&&!hay.includes(q))return false;if(tag!=='all'&&!c._tags.includes(tag))return false;const due=c._profile.follow_up_at&&new Date(c._profile.follow_up_at)<=new Date()&&c._profile.follow_up_status!=='Resolved';if(seg==='new'&&c._stats.orders!==1)return false;if(seg==='repeat'&&c._stats.orders<2)return false;if(seg==='vip'&&c._stats.spend<5000)return false;if(seg==='followup'&&!due)return false;if(seg==='complaint'&&!c._tags.includes('Complaint'))return false;return true;});
+ rows.sort((a,b)=>sort==='spend'?b._stats.spend-a._stats.spend:sort==='orders'?b._stats.orders-a._stats.orders:sort==='name'?String(a.name||'').localeCompare(String(b.name||'')):new Date(b._stats.last||0)-new Date(a._stats.last||0));
+ if(!rows.length){area.innerHTML='<div class="empty">No customers match these filters.</div>';return;}
+ area.innerHTML=`<table><thead><tr><th>Customer</th><th>Contact</th><th>Orders</th><th>Paid spending</th><th>Last order</th><th>Tags / Follow-up</th><th>Actions</th></tr></thead><tbody>${rows.map(c=>`<tr><td><strong>${escapeHtml(c.name||'Unnamed customer')}</strong><br><small>${escapeHtml(String(c.id).slice(0,8))}</small></td><td>${escapeHtml(c.phone||'—')}<br><small>${escapeHtml(c.email||'')}</small></td><td>${c._stats.orders}</td><td>${money(c._stats.spend)}</td><td>${crmDate(c._stats.last)}</td><td>${c._tags.map(t=>`<span class="crm-tag">${escapeHtml(t)}</span>`).join('')||'<span class="muted">No tags</span>'}${c._profile.follow_up_at?`<br><small>Follow-up: ${crmDate(c._profile.follow_up_at)} · ${escapeHtml(c._profile.follow_up_status||'Open')}</small>`:''}</td><td><div class="crm-actions"><button class="small-btn" onclick="openCRMProfile('${escapeAttr(c.id)}')">View / Edit</button>${c.phone?`<button class="small-btn" onclick="openCRMWhatsApp('${escapeAttr(c.id)}')">WhatsApp</button>`:''}</div></td></tr>`).join('')}</tbody></table><p class="feature-note">Showing ${rows.length} customer(s). Paid spending is calculated from the orders currently readable in Supabase. VIP filter defaults to ₹5,000 lifetime paid spending.</p>`;
+};
+window.openCRMWhatsApp=function(id){const c=(window.crmCustomers||[]).find(x=>String(x.id)===String(id));if(!c||!c.phone)return;const phone=String(c.phone).replace(/\D/g,'');const msg=`Hello ${c.name||''}, this is AKARRA. How may we help you?`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener');};
+window.closeCRMModal=function(){document.getElementById('crmModal').style.display='none';};
+window.openCRMProfile=async function(id){
+ const c=(window.crmCustomers||[]).find(x=>String(x.id)===String(id));if(!c)return;const st=crmCustomerStats(c),p=window.crmProfiles[c.id]||{},tags=Array.isArray(p.tags)?p.tags:[];
+ const notesRes=window.crmTablesReady?await supabaseClient.from('customer_crm_activity').select('id,note,activity_type,created_at').eq('customer_id',c.id).order('created_at',{ascending:false}).limit(30):{data:[],error:null};window.crmActivity[c.id]=notesRes.data||[];
+ const orders=(window.crmOrders||[]).filter(o=>!o.is_test_order&&String(o.customer_id||'')===String(c.id));
+ document.getElementById('crmModalTitle').textContent=c.name||'Customer Profile';
+ document.getElementById('crmModalBody').innerHTML=`<div class="detail-grid"><div class="detail"><small>Customer ID</small><strong>${escapeHtml(c.id)}</strong></div><div class="detail"><small>Phone / Email</small><strong>${escapeHtml(c.phone||'—')}<br>${escapeHtml(c.email||'—')}</strong></div><div class="detail"><small>Orders / Paid spending</small><strong>${st.orders} orders · ${money(st.spend)}</strong></div><div class="detail"><small>Last order</small><strong>${crmDate(st.last)}</strong></div><div class="detail" style="grid-column:1/-1"><small>Address</small><strong>${escapeHtml([c.address,c.city,c.state,c.pincode].filter(Boolean).join(', ')||'—')}</strong></div></div>
+ <h3>CRM details</h3><div class="crm-profile-grid"><div><label for="crmTags">Tags (comma separated)</label><input id="crmTags" value="${escapeAttr(tags.join(', '))}" placeholder="New Customer, Repeat Customer, VIP"></div><div><label for="crmFollowStatus">Follow-up status</label><select id="crmFollowStatus" style="width:100%;padding:11px;border:1px solid #dfd0bf;border-radius:9px"><option ${(!p.follow_up_status||p.follow_up_status==='Open')?'selected':''}>Open</option><option ${p.follow_up_status==='In Progress'?'selected':''}>In Progress</option><option ${p.follow_up_status==='Resolved'?'selected':''}>Resolved</option></select></div><div><label for="crmFollowDate">Follow-up date</label><input id="crmFollowDate" type="datetime-local" value="${escapeAttr(p.follow_up_at?new Date(new Date(p.follow_up_at).getTime()-new Date(p.follow_up_at).getTimezoneOffset()*60000).toISOString().slice(0,16):'')}"></div><div class="full"><label for="crmNoteInput">Add internal note / enquiry / complaint</label><textarea id="crmNoteInput" placeholder="Write a customer note. This is internal to the admin panel."></textarea></div></div>
+ <div class="form-actions"><button class="secondary" onclick="closeCRMModal()">Close</button><button class="primary" onclick="saveCRMProfile('${escapeAttr(c.id)}')">Save CRM details</button><button class="primary" onclick="addCRMNote('${escapeAttr(c.id)}')">Add note</button></div><div id="crmSaveMsg" class="msg" aria-live="polite"></div>
+ <h3>Order history</h3><div class="table-card"><table><thead><tr><th>Order</th><th>Date</th><th>Amount</th><th>Payment</th><th>Status</th></tr></thead><tbody>${orders.length?orders.map(o=>`<tr><td>${escapeHtml(o.order_number||o.id)}</td><td>${crmDate(o.created_at)}</td><td>${money(o.total_amount)}</td><td>${escapeHtml(o.payment_status||'pending')}</td><td>${escapeHtml(o.order_status||'pending')}</td></tr>`).join(''):'<tr><td colspan="5">No orders found for this customer.</td></tr>'}</tbody></table></div>
+ <h3>Notes & activity</h3><div>${(window.crmActivity[c.id]||[]).map(n=>`<div class="crm-note">${escapeHtml(n.note||'') }<small>${escapeHtml(n.activity_type||'Note')} · ${crmDate(n.created_at)}</small></div>`).join('')||'<p class="feature-note">No notes yet.</p>'}</div>`;
+ document.getElementById('crmModal').style.display='block';
+};
+window.saveCRMProfile=async function(id){
+ if(!window.crmTablesReady){alert('CRM tables are not installed yet. Run the included SQL migration in Supabase first.');return;}
+ const c=(window.crmCustomers||[]).find(x=>String(x.id)===String(id));if(!c)return;
+ const tags=[...new Set(document.getElementById('crmTags').value.split(',').map(t=>t.trim()).filter(Boolean))].slice(0,20);
+ const rawDate=document.getElementById('crmFollowDate').value;const payload={customer_id:c.id,tags,follow_up_at:rawDate?new Date(rawDate).toISOString():null,follow_up_status:document.getElementById('crmFollowStatus').value,updated_at:new Date().toISOString()};
+ const {error}=await supabaseClient.from('customer_crm_profiles').upsert(payload,{onConflict:'customer_id'});const msg=document.getElementById('crmSaveMsg');if(error){msg.textContent='Save failed: '+error.message;msg.className='msg error';return;}
+ window.crmProfiles[c.id]=payload;msg.textContent='CRM details saved.';msg.className='msg success';await loadCRM();
+};
+window.addCRMNote=async function(id){if(!window.crmTablesReady){alert('CRM tables are not installed yet. Run the included SQL migration in Supabase first.');return;}const note=document.getElementById('crmNoteInput').value.trim();if(!note){alert('Please write a note first.');return;}const {data:{user}}=await supabaseClient.auth.getUser();const {error}=await supabaseClient.from('customer_crm_activity').insert({customer_id:id,note,activity_type:'Note',created_by:user?.id||null});const msg=document.getElementById('crmSaveMsg');if(error){msg.textContent='Note could not be saved: '+error.message;msg.className='msg error';return;}await openCRMProfile(id);const m=document.getElementById('crmSaveMsg');m.textContent='Note added.';m.className='msg success';};
+window.exportCustomersCsv=function(){const rows=(window.crmCustomers&&window.crmCustomers.length)?window.crmCustomers:(window.adminCustomers?Object.values(window.adminCustomers):[]);const escCsv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv=[['Customer ID','Name','Email','Phone','Address','City','State','Pincode','Orders','Paid Spending','Tags','Follow-up Date','Follow-up Status'],...rows.map(c=>{const st=window.crmCustomers?crmCustomerStats(c):{orders:'',spend:''},p=(window.crmProfiles||{})[c.id]||{};return [c.id,c.name,c.email,c.phone,c.address,c.city,c.state,c.pincode,st.orders,st.spend,(p.tags||[]).join('; '),p.follow_up_at,p.follow_up_status]})].map(r=>r.map(escCsv).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='akarra-crm-customers.csv';a.click();URL.revokeObjectURL(a.href)};
+
+document.getElementById('closeModal').addEventListener('click',()=>{
+  document.getElementById('orderModal').style.display='none';
+});
+document.getElementById('orderModal').addEventListener('click',(e)=>{
+  if(e.target.id==='orderModal') e.currentTarget.style.display='none';
+});
+
+function escapeHtml(v){
+  return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
+}
+
+
+const tabButtons=document.querySelectorAll('.tab');
+tabButtons.forEach(btn=>btn.addEventListener('click',async()=>{
+  tabButtons.forEach(x=>x.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(x=>x.style.display='none');
+  const target=document.getElementById(btn.dataset.tab);if(target)target.style.display='block';
+  if(btn.dataset.tab==='productsTab') await loadProducts();
+  if(btn.dataset.tab==='offersTab') await loadOffers();
+  if(btn.dataset.tab==='couponsTab') await loadCoupons();
+  if(btn.dataset.tab==='influencerTab') await loadInfluencerReports();
+  if(btn.dataset.tab==='customersTab') await loadCRM();
+  if(btn.dataset.tab==='analyticsTab') await loadDashboard();
+}));
+
+function field(label,id,type='text',value='',full=false,placeholder=''){
+  return `<div class="${full?'full':''}"><label>${label}</label><${type==='textarea'?'textarea':'input'} id="${id}" type="${type==='textarea'?'':type}" value="${type==='textarea'?'':escapeAttr(value)}" placeholder="${escapeAttr(placeholder)}">${type==='textarea'?escapeHtml(value):''}</${type==='textarea'?'textarea':'input'}></div>`;
+}
+function escapeAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+async function loadProducts(){
+  const area=document.getElementById('productsArea');
+  area.textContent='Loading products…';
+  const {data,error}=await supabaseClient.from('products').select('*').order('created_at',{ascending:false});
+  if(error){area.innerHTML='<div class="empty">Products load failed: '+escapeHtml(error.message)+'</div>';return;}
+  window.adminProducts=data||[];
+  if(!data?.length){area.innerHTML='<div class="empty">No products yet. Click + Add Product.</div>';return;}
+  area.innerHTML=`<table><thead><tr><th>Product</th><th>Price</th><th>MRP</th><th>Stock</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody>${
+    data.map(p=>`<tr>
+      <td><strong>${escapeHtml(p.name||'-')}</strong></td>
+      <td>${money(p.price)}</td><td>${money(p.mrp)}</td><td>${escapeHtml(p.stock??0)}</td>
+      <td>${escapeHtml(p.category||'-')}</td>
+      <td><span class="badge">${p.is_active===false?'Inactive':'Active'}</span></td>
+      <td><button class="small-btn" onclick="openProductForm('${escapeHtml(p.id)}')">Edit</button>
+          <button class="small-btn" onclick="toggleProduct('${escapeHtml(p.id)}',${p.is_active===false})">${p.is_active===false?'Activate':'Deactivate'}</button></td>
+    </tr>`).join('')
+  }</tbody></table>`;
+}
+
+window.openProductForm=function(id=''){
+  const p=(window.adminProducts||[]).find(x=>String(x.id)===String(id))||{};
+  document.getElementById('manageTitle').textContent=id?'Edit Product':'Add Product';
+  document.getElementById('manageBody').innerHTML=`
+    <div class="form-grid">
+      ${field('Product Name','p_name','text',p.name||'',true)}
+      ${field('Category','p_category','text',p.category||'')}
+      ${field('Price','p_price','number',p.price??'')}
+      ${field('MRP','p_mrp','number',p.mrp??'')}
+      ${field('Stock','p_stock','number',p.stock??0)}
+      ${field('SKU','p_sku','text',p.sku||'')}
+      <div class="full"><label for="p_files">Upload product images (select multiple)</label><input id="p_files" type="file" accept="image/*" multiple style="padding:10px;background:#fafafa"><p class="muted" style="font-size:12px;margin-top:7px">Select all photos together. When files are selected, they replace the current gallery after saving (up to 10 images).</p><div id="p_upload_preview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div></div>
+      ${field('Primary Image URL','p_image','text',p.image_url||'',true)}
+      ${field('Product Image URLs (optional, one URL per line)','p_images','textarea',Array.isArray(p.image_urls)?p.image_urls.join('\n'):(p.image_urls||''),true,'Paste direct image URLs, one per line')}
+      <p class="muted full">Uploaded files take priority over the URLs above. First image becomes the main image.</p>
+      ${field('Video URL','p_video','text',p.video_url||'',true)}
+      ${field('Slug','p_slug','text',p.slug||'')}
+      ${field('Description','p_desc','textarea',p.description||'',true)}
+      <div class="full"><label><input id="p_featured" type="checkbox" ${p.is_featured?'checked':''} style="width:auto;margin-right:8px"> Featured Product</label></div>
+    </div>
+    <div id="formMsg" class="msg"></div>
+    <div class="form-actions"><button class="secondary" onclick="closeManage()">Cancel</button><button class="primary" onclick="saveProduct('${escapeAttr(id)}')">Save Product</button></div>`;
+  document.getElementById('manageModal').style.display='block';
+  const fileInput=document.getElementById('p_files');
+  fileInput.addEventListener('change',()=>{
+    const preview=document.getElementById('p_upload_preview');
+    preview.innerHTML='';
+    [...(fileInput.files||[])].slice(0,10).forEach(file=>{
+      const img=document.createElement('img'); img.alt=file.name; img.title=file.name;
+      img.style.cssText='width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #ddd';
+      img.src=URL.createObjectURL(file); preview.appendChild(img);
+    });
+    if(fileInput.files.length>10) preview.insertAdjacentHTML('beforeend','<small class="muted">Only first 10 images will be uploaded.</small>');
+  });
+};
+
+async function uploadProductImages(files){
+  const selected=[...(files||[])].slice(0,10);
+  if(!selected.length) return null;
+  const {data:{session}}=await supabaseClient.auth.getSession();
+  if(!session) throw new Error('Admin session expired. Please log in again.');
+  const urls=[];
+  for(let i=0;i<selected.length;i++){
+    const file=selected[i];
+    if(!file.type.startsWith('image/')) throw new Error('Only image files are allowed.');
+    if(file.size>8*1024*1024) throw new Error(file.name+' is larger than 8 MB.');
+    const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+    const path='products/'+Date.now()+'-'+Math.random().toString(36).slice(2,9)+'-'+i+'.'+ext;
+    const {error}=await supabaseClient.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});
+    if(error) throw new Error('Image upload failed ('+file.name+'): '+error.message+' — check product-images bucket and Storage policies.');
+    const {data}=supabaseClient.storage.from('product-images').getPublicUrl(path);
+    urls.push(data.publicUrl);
+  }
+  return urls;
+}
+
+window.saveProduct=async function(id){
+  const saveBtn=document.querySelector('#manageBody .form-actions .primary');
+  if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving…';}
+  const formMsg=document.getElementById('formMsg');
+  try{
+  const uploaded=await uploadProductImages(document.getElementById('p_files')?.files);
+  const manualUrls=document.getElementById('p_images').value.split(/[\n\r,]+/).map(url=>url.trim()).filter(Boolean).slice(0,10);
+  const existing=(window.adminProducts||[]).find(x=>String(x.id)===String(id));
+  const imageUrls=uploaded&&uploaded.length?uploaded:(manualUrls.length?manualUrls:(Array.isArray(existing?.image_urls)?existing.image_urls:[]));
+  const primaryInput=document.getElementById('p_image').value.trim();
+  const payload={
+    name:document.getElementById('p_name').value.trim(),
+    category:document.getElementById('p_category').value.trim()||null,
+    price:Number(document.getElementById('p_price').value||0),
+    mrp:Number(document.getElementById('p_mrp').value||0),
+    stock:Number(document.getElementById('p_stock').value||0),
+    sku:document.getElementById('p_sku').value.trim()||null,
+    image_url:(uploaded&&uploaded.length?uploaded[0]:(primaryInput||imageUrls[0]||null)),
+    image_urls:imageUrls,
+    video_url:document.getElementById('p_video').value.trim()||null,
+    slug:document.getElementById('p_slug').value.trim()||null,
+    description:document.getElementById('p_desc').value.trim()||null,
+    is_featured:document.getElementById('p_featured').checked,
+    is_active:id ? ((window.adminProducts||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true
+  };
+  const result=id
+    ? await supabaseClient.from('products').update(payload).eq('id',id)
+    : await supabaseClient.from('products').insert(payload);
+  if(result.error) throw new Error(result.error.message);
+  closeManage(); await loadProducts();
+  }catch(error){
+    if(formMsg){formMsg.textContent=error.message||'Save failed.';formMsg.className='msg error';}
+  }finally{if(saveBtn){saveBtn.disabled=false;saveBtn.textContent='Save Product';}}
+};
+
+window.toggleProduct=async function(id,currentlyInactive){
+  const {error}=await supabaseClient.from('products').update({is_active:currentlyInactive}).eq('id',id);
+  if(error){alert(error.message);return;} await loadProducts();
+};
+
+async function loadOffers(){
+  const area=document.getElementById('offersArea'); area.textContent='Loading offers…';
+  const {data,error}=await supabaseClient.from('offers').select('*').order('created_at',{ascending:false});
+  if(error){area.innerHTML='<div class="empty">Offers load failed: '+escapeHtml(error.message)+'</div>';return;}
+  window.adminOffers=data||[];
+  if(!data?.length){area.innerHTML='<div class="empty">No offers yet.</div>';return;}
+  const now=Date.now();
+  area.innerHTML=`<table><thead><tr><th>Offer</th><th>Discount</th><th>Start</th><th>End</th><th>Status</th><th>Action</th></tr></thead><tbody>${
+    data.map(o=>{
+      const start=o.starts_at||o.start_date, end=o.expires_at||o.end_date||o.expiry_date;
+      const expired=!!(end && new Date(end).getTime()<=now);
+      const scheduled=!!(start && new Date(start).getTime()>now);
+      const status=o.is_active===false?'Inactive':expired?'Expired':scheduled?'Scheduled':'Active';
+      return `<tr><td><strong>${escapeHtml(o.title||o.name||'-')}</strong></td>
+      <td>${escapeHtml(o.discount_type||'')}${o.discount_value!=null?' '+escapeHtml(o.discount_value):''}</td>
+      <td>${escapeHtml(start||'-')}</td><td>${escapeHtml(end||'-')}</td>
+      <td><span class="badge">${status}</span></td>
+      <td><button class="small-btn" onclick="openOfferForm('${escapeHtml(o.id)}')">Edit</button>
+      <button class="small-btn" onclick="toggleOffer('${escapeHtml(o.id)}',${o.is_active===false})">${o.is_active===false?'Activate':'Deactivate'}</button>
+      <button class="small-btn danger" onclick="deleteOffer('${escapeHtml(o.id)}')">Delete</button></td></tr>`;
+    }).join('')
+  }</tbody></table>`;
+}
+window.openOfferForm=function(id=''){
+  const o=(window.adminOffers||[]).find(x=>String(x.id)===String(id))||{};
+  const localDate=v=>{if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return String(v).slice(0,16);const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());};
+  document.getElementById('manageTitle').textContent=id?'Edit Offer':'Add Offer';
+  document.getElementById('manageBody').innerHTML=`<div class="form-grid">
+    ${field('Offer Title','o_title','text',o.title||o.name||'',true)}
+    ${field('Description','o_desc','textarea',o.description||'',true)}
+    ${field('Discount Type','o_type','text',o.discount_type||'percentage')}
+    ${field('Discount Value','o_value','number',o.discount_value??'')}
+    ${field('Final Price (optional)','o_final_price','number',o.final_price??'')}
+    ${field('Coupon Code (optional)','o_coupon_code','text',o.coupon_code||'')}
+    <div class="full"><label><input id="o_show_banner" type="checkbox" ${o.show_banner?'checked':''} style="width:auto;margin-right:8px">Show announcement banner</label></div>
+    <div class="full"><label><input id="o_show_popup" type="checkbox" ${o.show_popup?'checked':''} style="width:auto;margin-right:8px">Show festival popup</label></div>
+    <div class="full"><label><input id="o_show_product_offer" type="checkbox" ${o.show_product_offer?'checked':''} style="width:auto;margin-right:8px">Product offer card + countdown</label></div>
+    <div class="full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><strong style="font-size:13px;letter-spacing:1px;color:#9860b7">FESTIVAL POPUP DISPLAY</strong></div>
+    <div class="full"><label style="margin-bottom:8px">Choose what customers will see</label>
+      <label style="display:flex;gap:9px;align-items:flex-start;font-weight:500"><input id="o_popup_mode_image" name="o_popup_mode" type="radio" value="image_only" ${o.popup_mode==='image_only'?'checked':''} style="width:auto;margin:2px 0 0"><span><strong>Image Only Post</strong><small style="display:block;color:#777;font-weight:400;margin-top:3px">Show only the uploaded poster. Hide all text, offer, countdown and button.</small></span></label>
+      <label style="display:flex;gap:9px;align-items:flex-start;font-weight:500;margin-top:12px"><input id="o_popup_mode_details" name="o_popup_mode" type="radio" value="details" ${o.popup_mode!=='image_only'?'checked':''} style="width:auto;margin:2px 0 0"><span><strong>Image + Details Post</strong><small style="display:block;color:#777;font-weight:400;margin-top:3px">Choose each detail below that should be visible.</small></span></label>
+    </div>
+    <div class="full" style="border:1px solid var(--line);border-radius:10px;padding:12px">
+      <strong style="font-size:13px">Show these details (Image + Details mode only)</strong>
+      <label><input id="o_popup_show_heading" type="checkbox" ${o.popup_show_heading!==false?'checked':''} style="width:auto;margin-right:8px">Heading</label>
+      <label><input id="o_popup_show_subheading" type="checkbox" ${o.popup_show_subheading!==false?'checked':''} style="width:auto;margin-right:8px">Subheading / description</label>
+      <label><input id="o_popup_show_discount" type="checkbox" ${o.popup_show_discount!==false?'checked':''} style="width:auto;margin-right:8px">Offer / discount percentage</label>
+      <label><input id="o_popup_show_countdown" type="checkbox" ${o.popup_show_countdown!==false?'checked':''} style="width:auto;margin-right:8px">Countdown timer</label>
+      <label><input id="o_popup_show_cta" type="checkbox" ${o.popup_show_cta!==false?'checked':''} style="width:auto;margin-right:8px">Shop Now button</label>
+    </div>
+    <div class="full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><strong style="font-size:13px;letter-spacing:1px;color:#9860b7">BANNER &amp; POPUP COPY</strong></div>
+    ${field('Banner text','o_banner_text','text',o.banner_text||'')}
+    ${field('Button text','o_cta_text','text',o.cta_text||'Shop Now')}
+    ${field('Button link (optional)','o_cta_url','text',o.cta_url||'#shop')}
+    ${field('Popup heading','o_popup_heading','text',o.popup_heading||o.title||'Festival Offer',true)}
+    ${field('Popup subheading','o_popup_subheading','text',o.popup_subheading||'Celebrate the season with a special offer',true)}
+    <div class="full"><label for="o_popup_file">Festival popup image (optional)</label><input id="o_popup_file" type="file" accept="image/*" style="padding:10px;background:#fff"><p class="muted" style="font-size:12px;margin-top:7px">Upload a new festival image (max 8 MB). It will be stored in Supabase Storage. If no file is selected, the image URL below is used.</p><div id="o_popup_preview" style="margin-top:8px"></div></div>
+    ${field('Festival popup image URL (optional)','o_popup_image_url','text',o.popup_image_url||'',true,'Public image URL; upload above to replace it')}
+    <div class="full" style="border-top:1px solid var(--line);padding-top:14px;margin-top:4px"><strong style="font-size:13px;letter-spacing:1px;color:#9860b7">SCHEDULE</strong></div>
+    ${field('Start Date & Time','o_start','datetime-local',localDate(o.starts_at||o.start_date||''))}
+    ${field('End Date & Time','o_end','datetime-local',localDate(o.expires_at||o.end_date||''))}
+  </div><div id="formMsg" class="msg"></div>
+  <div class="form-actions"><button class="secondary" onclick="closeManage()">Cancel</button><button class="primary" id="saveOfferBtn" onclick="saveOffer('${escapeAttr(id)}')">Save Offer</button></div>`;
+  document.getElementById('manageModal').style.display='block';
+  const file=document.getElementById('o_popup_file');
+  file.addEventListener('change',()=>{const p=document.getElementById('o_popup_preview');p.innerHTML='';const f=file.files&&file.files[0];if(!f)return;if(!f.type.startsWith('image/')){p.textContent='Please choose an image file.';file.value='';return;}if(f.size>8*1024*1024){p.textContent='Image must be 8 MB or smaller.';file.value='';return;}const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Festival popup preview';img.style.cssText='max-width:180px;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)';p.appendChild(img);});
+};
+function toOfferIso(value){
+  if(!value)return null;
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))throw new Error('Please enter a valid Start/End Date & Time.');
+  return date.toISOString();
+}
+window.saveOffer=async function(id){
+  const msg=document.getElementById('formMsg'),btn=document.getElementById('saveOfferBtn');
+  const file=document.getElementById('o_popup_file')?.files?.[0];
+  if(file&&(!file.type.startsWith('image/')||file.size>8*1024*1024)){msg.textContent='Choose an image file up to 8 MB.';msg.className='msg error';return;}
+  if(btn){btn.disabled=true;btn.textContent='Saving…';}
+  try{
+    let imageUrl=document.getElementById('o_popup_image_url').value.trim()||null;
+    if(file){
+      const {data:{session}}=await supabaseClient.auth.getSession();
+      if(!session)throw new Error('Admin session expired. Please log in again.');
+      const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+      const path='offers/festival-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+      const {error:uploadError}=await supabaseClient.storage.from('product-images').upload(path,file,{upsert:false,contentType:file.type||'image/jpeg'});
+      if(uploadError)throw new Error('Festival image upload failed: '+uploadError.message+' — check product-images bucket and Storage policies.');
+      imageUrl=supabaseClient.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+    }
+    if(document.getElementById('o_popup_mode_image').checked&&!imageUrl)throw new Error('Upload a poster image or add its public image URL for Image Only Post.');
+    const payload={title:document.getElementById('o_title').value.trim(),description:document.getElementById('o_desc').value.trim()||null,discount_type:document.getElementById('o_type').value.trim()||'percentage',discount_value:Number(document.getElementById('o_value').value||0),final_price:document.getElementById('o_final_price').value===''?null:Number(document.getElementById('o_final_price').value),coupon_code:document.getElementById('o_coupon_code').value.trim()||null,show_banner:document.getElementById('o_show_banner').checked,show_popup:document.getElementById('o_show_popup').checked,show_product_offer:document.getElementById('o_show_product_offer').checked,banner_text:document.getElementById('o_banner_text').value.trim()||null,cta_text:document.getElementById('o_cta_text').value.trim()||'Shop Now',cta_url:document.getElementById('o_cta_url').value.trim()||'#shop',popup_heading:document.getElementById('o_popup_heading').value.trim()||null,popup_subheading:document.getElementById('o_popup_subheading').value.trim()||null,popup_image_url:imageUrl,popup_mode:document.getElementById('o_popup_mode_image').checked?'image_only':'details',popup_show_heading:document.getElementById('o_popup_show_heading').checked,popup_show_subheading:document.getElementById('o_popup_show_subheading').checked,popup_show_discount:document.getElementById('o_popup_show_discount').checked,popup_show_countdown:document.getElementById('o_popup_show_countdown').checked,popup_show_cta:document.getElementById('o_popup_show_cta').checked,starts_at:toOfferIso(document.getElementById('o_start').value),expires_at:toOfferIso(document.getElementById('o_end').value),is_active:id?((window.adminOffers||[]).find(x=>String(x.id)===String(id))?.is_active!==false):true};
+    const result=id?await supabaseClient.from('offers').update(payload).eq('id',id):await supabaseClient.from('offers').insert(payload);
+    if(result.error)throw new Error(result.error.message);
+    closeManage();await loadOffers();
+  }catch(error){msg.textContent='Save failed: '+(error.message||'Unknown error');msg.className='msg error';}
+  finally{if(btn){btn.disabled=false;btn.textContent='Save Offer';}}
+};
+window.deleteOffer=async function(id){
+  const offer=(window.adminOffers||[]).find(x=>String(x.id)===String(id));
+  const label=offer?.title||offer?.name||'this offer';
+  if(!confirm('Permanently delete "'+label+'"? This cannot be undone.'))return;
+  const {error}=await supabaseClient.from('offers').delete().eq('id',id);
+  if(error){alert('Delete failed: '+error.message);return;}
+  await loadOffers();
+};
+window.toggleOffer=async function(id,currentlyInactive){
+  const {error}=await supabaseClient.from('offers').update({is_active:currentlyInactive}).eq('id',id);
+  if(error){alert(error.message);return;} await loadOffers();
+};
+
+
+window.influencerReportRows=[];
+window.influencerReportSummary=[];
+window.loadInfluencerReports=async function(){
+  const summaryEl=document.getElementById('influencerSummary');
+  const datesEl=document.getElementById('influencerDates');
+  const ordersEl=document.getElementById('influencerOrders');
+  [summaryEl,datesEl,ordersEl].forEach(el=>{if(el)el.innerHTML='<div class="loading">Loading influencer sales…</div>';});
+  const [couponResult,orderResult]=await Promise.all([
+    supabaseClient.from('coupons').select('id,code,influencer_name,is_public').order('created_at',{ascending:false}),
+    supabaseClient.from('orders').select('id,order_number,customer_id,subtotal,discount,coupon_discount,influencer_coupon_discount,total_amount,payment_status,order_status,coupon_code,coupon_influencer,influencer_coupon_code,created_at,is_test_order').not('influencer_coupon_code','is',null).order('created_at',{ascending:false}).limit(5000)
+  ]);
+  if(couponResult.error){summaryEl.innerHTML='<div class="empty">Could not load coupon details: '+escapeHtml(couponResult.error.message)+'</div>';return;}
+  if(orderResult.error){
+    const msg=orderResult.error.message||'Unknown error';
+    [summaryEl,datesEl,ordersEl].forEach(el=>el.innerHTML='<div class="notify-banner" style="display:block">Influencer tracking needs the database migration. Add <strong>coupon_code</strong> to orders and <strong>influencer_name</strong> to coupons, then refresh. Details: '+escapeHtml(msg)+'</div>');
+    return;
+  }
+  const coupons=couponResult.data||[], orders=(orderResult.data||[]).filter(o=>!o.is_test_order);
+  const ids=[...new Set(orders.map(o=>o.customer_id).filter(Boolean))];
+  let customers=[];
+  if(ids.length){
+    const cr=await supabaseClient.from('customers').select('id,name,email,phone,address,city,state,pincode').in('id',ids);
+    if(cr.error){console.warn('Influencer customer details unavailable:',cr.error.message);}else customers=cr.data||[];
+  }
+  const customerMap=Object.fromEntries(customers.map(c=>[c.id,c]));
+  const couponMap=Object.fromEntries(coupons.map(c=>[String(c.code||'').toUpperCase(),c]));
+  const from=document.getElementById('influencerFrom')?.value||'';
+  const to=document.getElementById('influencerTo')?.value||'';
+  const selected=document.getElementById('influencerFilter')?.value||'all';
+  const filtered=orders.filter(o=>{
+    const d=String(o.created_at||'').slice(0,10), code=String(o.influencer_coupon_code||'').toUpperCase();
+    if(from&&d<from)return false;if(to&&d>to)return false;
+    if(selected!=='all'&&code!==selected)return false;
+    return true;
+  });
+  window.influencerReportRows=filtered.map(o=>({...o,coupon_code:o.influencer_coupon_code,coupon_discount:o.influencer_coupon_discount,customer:customerMap[o.customer_id]||{},coupon:couponMap[String(o.influencer_coupon_code||'').toUpperCase()]||{}}));
+  const groups={};
+  window.influencerReportRows.forEach(o=>{
+    const code=String(o.influencer_coupon_code||'').toUpperCase();if(!code)return;
+    const c=o.coupon||{};
+    const g=groups[code]||(groups[code]={code,influencer:o.coupon_influencer||c.influencer_name||'Not assigned',orders:0,paid:0,pending:0,revenue:0,discount:0});
+    g.orders++;g.discount+=Number(o.influencer_coupon_discount||0);
+    const ps=String(o.payment_status||'').toLowerCase(),os=String(o.order_status||'').toLowerCase();
+    if(ps==='paid'&&os!=='cancelled'&&os!=='refunded'){g.paid++;g.revenue+=Number(o.total_amount||0);}
+    else if(!['cancelled','refunded'].includes(os)&&!['refunded','failed'].includes(ps))g.pending++;
+  });
+  window.influencerReportSummary=Object.values(groups).sort((a,b)=>b.revenue-a.revenue);
+  const filter=document.getElementById('influencerFilter');
+  if(filter){
+    const keep=selected;
+    filter.innerHTML='<option value="all">All influencers & coupons</option>'+coupons.map(c=>'<option value="'+escapeAttr(String(c.code||'').toUpperCase())+'">'+escapeHtml((c.influencer_name?c.influencer_name+' · ':'')+c.code)+'</option>').join('');
+    filter.value=[...filter.options].some(o=>o.value===keep)?keep:'all';
+  }
+  const paidRows=window.influencerReportRows.filter(o=>String(o.payment_status||'').toLowerCase()==='paid'&&!['cancelled','refunded'].includes(String(o.order_status||'').toLowerCase()));
+  const paidRevenue=paidRows.reduce((n,o)=>n+Number(o.total_amount||0),0);
+  const paidDiscount=paidRows.reduce((n,o)=>n+Number(o.coupon_discount||0),0);
+  document.getElementById('influencerKpis').innerHTML=[
+    ['Coupon orders',window.influencerReportRows.length],
+    ['Paid orders',paidRows.length],
+    ['Paid revenue',money(paidRevenue)],
+    ['Coupon discount on paid orders',money(paidDiscount)]
+  ].map(([l,v])=>'<div class="stat"><small>'+l+'</small><strong>'+v+'</strong></div>').join('');
+  summaryEl.innerHTML=window.influencerReportSummary.length?'<table><thead><tr><th>Influencer</th><th>Coupon</th><th>Orders</th><th>Paid</th><th>Pending</th><th>Paid revenue</th><th>Discount given</th></tr></thead><tbody>'+window.influencerReportSummary.map(g=>'<tr><td>'+escapeHtml(g.influencer)+'</td><td><strong>'+escapeHtml(g.code)+'</strong></td><td>'+g.orders+'</td><td>'+g.paid+'</td><td>'+g.pending+'</td><td>'+money(g.revenue)+'</td><td>'+money(g.discount)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No coupon orders found for this filter/date range.</div>';
+  const byDate={};
+  window.influencerReportRows.forEach(o=>{const d=String(o.created_at||'').slice(0,10)||'Unknown';const g=byDate[d]||(byDate[d]={date:d,orders:0,paid:0,revenue:0});g.orders++;if(String(o.payment_status||'').toLowerCase()==='paid'&&!['cancelled','refunded'].includes(String(o.order_status||'').toLowerCase())){g.paid++;g.revenue+=Number(o.total_amount||0);}});
+  const dateRows=Object.values(byDate).sort((a,b)=>b.date.localeCompare(a.date));
+  datesEl.innerHTML=dateRows.length?'<table><thead><tr><th>Date</th><th>Coupon orders</th><th>Paid orders</th><th>Paid revenue</th></tr></thead><tbody>'+dateRows.map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+d.orders+'</td><td>'+d.paid+'</td><td>'+money(d.revenue)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No date-wise sales yet.</div>';
+  ordersEl.innerHTML=window.influencerReportRows.length?'<table><thead><tr><th>Date</th><th>Coupon / Influencer</th><th>Order ID</th><th>Customer</th><th>Phone</th><th>Email</th><th>Order value</th><th>Coupon discount</th><th>Payment</th><th>Order status</th></tr></thead><tbody>'+window.influencerReportRows.map(o=>'<tr><td>'+escapeHtml(String(o.created_at||'').replace('T',' ').slice(0,16))+'</td><td><strong>'+escapeHtml(o.coupon_code)+'</strong><br><small>'+escapeHtml(o.coupon_influencer||o.coupon?.influencer_name||'Not assigned')+'</small></td><td>'+escapeHtml(o.order_number||o.id)+'</td><td>'+escapeHtml(o.customer?.name||'—')+'</td><td>'+escapeHtml(o.customer?.phone||'—')+'</td><td>'+escapeHtml(o.customer?.email||'—')+'</td><td>'+money(o.total_amount)+'</td><td>'+money(o.coupon_discount)+'</td><td>'+escapeHtml(o.payment_status||'—')+'</td><td>'+escapeHtml(o.order_status||'—')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No customer orders with coupon codes found.</div>';
+};
+window.exportInfluencerReport=function(){
+  const rows=window.influencerReportRows||[];
+  if(!rows.length){alert('No influencer orders to export.');return;}
+  const headers=['Date','Influencer','Coupon Code','Order ID','Customer Name','Phone','Email','Address','City','Order Value','Coupon Discount','Payment Status','Order Status'];
+  const values=rows.map(o=>[o.created_at,o.coupon_influencer||o.coupon?.influencer_name||'',o.coupon_code,o.order_number||o.id,o.customer?.name,o.customer?.phone,o.customer?.email,o.customer?.address,o.customer?.city,o.total_amount,o.coupon_discount,o.payment_status,o.order_status]);
+  const csv=[headers,...values].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='akarra-influencer-coupon-report.csv';a.click();URL.revokeObjectURL(a.href);
+};
+['influencerFrom','influencerTo','influencerFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>window.loadInfluencerReports()));
+
+async function loadCoupons(){
+  const area=document.getElementById('couponsArea'); area.textContent='Loading coupons…';
+  const {data,error}=await supabaseClient.from('coupons').select('*').order('created_at',{ascending:false});
+  if(error){area.innerHTML='<div class="empty">Coupons load failed: '+escapeHtml(error.message)+'</div>';return;}
+  window.adminCoupons=data||[];
+  if(!data?.length){area.innerHTML='<div class="empty">No coupons yet.</div>';return;}
+  area.innerHTML=`<table><thead><tr><th>Code</th><th>Discount</th><th>Min Order</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead><tbody>${
+    data.map(c=>`<tr><td><strong>${escapeHtml(c.code||'-')}</strong></td>
+    <td>${escapeHtml(c.discount_type||'')}${c.discount_value!=null?' '+escapeHtml(c.discount_value):''}</td>
+    <td>${money(c.min_order_amount||0)}</td><td>${escapeHtml(c.expires_at||c.expiry_date||'-')}</td>
+    <td><span class="badge">${c.is_active===false?'Inactive':'Active'}</span><br><small>${c.is_public===false?'Private / Influencer':'Public on website'}</small></td>
+    <td><button class="small-btn" onclick="openCouponForm('${escapeHtml(c.id)}')">Edit</button>
+    <button class="small-btn" onclick="toggleCoupon('${escapeHtml(c.id)}',${c.is_active===false})">${c.is_active===false?'Activate':'Deactivate'}</button>
+    <button class="small-btn danger" onclick="deleteCoupon('${escapeHtml(c.id)}')">Delete</button></td></tr>`).join('')
+  }</tbody></table>`;
+}
+window.openCouponForm=function(id=''){
+  const c=(window.adminCoupons||[]).find(x=>String(x.id)===String(id))||{};
+  document.getElementById('manageTitle').textContent=id?'Edit Coupon':'Add Coupon';
+  document.getElementById('manageBody').innerHTML=`<div class="form-grid">
+    ${field('Coupon Code','c_code','text',c.code||'',false,'e.g. AKARRA10')}
+    ${field('Influencer Name (for private codes)','c_influencer','text',c.influencer_name||'',true,'e.g. Creator / influencer name')}
+    ${field('Discount Type','c_type','text',c.discount_type||'percentage')}
+    ${field('Discount Value','c_value','number',c.discount_value??'')}
+    ${field('Minimum Order','c_min','number',c.min_order_amount??0)}
+    ${field('Maximum Discount','c_max','number',c.max_discount??'')}
+    <div class="full"><label><input id="c_is_public" type="checkbox" ${c.is_public!==false?'checked':''} style="width:auto;margin-right:8px">Show this coupon publicly on the website</label><p class="muted" style="font-size:12px;margin:4px 0 0">Untick for influencer/private codes. Customers can still enter these codes manually at checkout.</p></div>
+    ${field('Start Date','c_start','datetime-local',c.starts_at||c.start_date||'')}
+    ${field('Expiry Date','c_end','datetime-local',c.expires_at||c.expiry_date||'')}
+  </div><div id="formMsg" class="msg"></div>
+  <div class="form-actions"><button class="secondary" onclick="closeManage()">Cancel</button><button class="primary" onclick="saveCoupon('${escapeAttr(id)}')">Save Coupon</button></div>`;
+  document.getElementById('manageModal').style.display='block';
+};
+window.saveCoupon=async function(id){
+  const payload={code:document.getElementById('c_code').value.trim().toUpperCase(),influencer_name:document.getElementById('c_influencer').value.trim()||null,discount_type:document.getElementById('c_type').value.trim()||'percentage',discount_value:Number(document.getElementById('c_value').value||0),min_order_amount:Number(document.getElementById('c_min').value||0),max_discount:document.getElementById('c_max').value===''?null:Number(document.getElementById('c_max').value),is_public:document.getElementById('c_is_public').checked,starts_at:document.getElementById('c_start').value||null,expires_at:document.getElementById('c_end').value||null,is_active:id ? ((window.adminCoupons||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
+  const result=id?await supabaseClient.from('coupons').update(payload).eq('id',id):await supabaseClient.from('coupons').insert(payload);
+  if(result.error){document.getElementById('formMsg').textContent=result.error.message;document.getElementById('formMsg').className='msg error';return;}
+  closeManage();await loadCoupons();
+};
+window.toggleCoupon=async function(id,currentlyInactive){
+  const {error}=await supabaseClient.from('coupons').update({is_active:currentlyInactive}).eq('id',id);
+  if(error){alert(error.message);return;} await loadCoupons();
+};
+window.deleteCoupon=async function(id){
+  const coupon=(window.adminCoupons||[]).find(x=>String(x.id)===String(id));
+  const label=coupon?.code||'this coupon';
+  if(!confirm('Permanently delete coupon "'+label+'"? This cannot be undone.'))return;
+  const {error}=await supabaseClient.from('coupons').delete().eq('id',id);
+  if(error){alert('Delete failed: '+error.message);return;}
+  await loadCoupons();
+};
+window.closeManage=function(){document.getElementById('manageModal').style.display='none';};
+
+loginForm.addEventListener('submit',async(e)=>{
+  e.preventDefault();
+  loginBtn.disabled=true;
+  loginBtn.textContent='Logging in…';
+  loginMsg.textContent='';
+  try{
+    const {data,error}=await supabaseClient.auth.signInWithPassword({
+      email:document.getElementById('email').value.trim(),
+      password:document.getElementById('password').value
+    });
+    if(error) throw error;
+    if(!data.session) throw new Error('Login session was not created.');
+    showApp();
+    await loadDashboard();
+  }catch(err){
+    console.error(err);
+    showLogin(err.message||'Login failed.');
+  }finally{
+    loginBtn.disabled=false;
+    loginBtn.textContent='Login';
+  }
+});
+
+document.getElementById('logoutBtn').addEventListener('click',async()=>{
+  await supabaseClient.auth.signOut();
+  showLogin();
+});
+
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+  if(session) showApp();
+  else showLogin();
+});
+
+(async()=>{
+  const {data}=await supabaseClient.auth.getSession();
+  if(data.session){
+    showApp();
+    await loadDashboard();
+  }else{
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>
