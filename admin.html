@@ -802,7 +802,7 @@ window.loadInfluencerReports=async function(){
   [summaryEl,datesEl,ordersEl].forEach(el=>{if(el)el.innerHTML='<div class="loading">Loading influencer sales…</div>';});
   const [couponResult,orderResult]=await Promise.all([
     supabaseClient.from('coupons').select('id,code,influencer_name,is_public').order('created_at',{ascending:false}),
-    supabaseClient.from('orders').select('id,order_number,customer_id,subtotal,discount,coupon_discount,total_amount,payment_status,order_status,coupon_code,coupon_influencer,created_at,is_test_order').not('coupon_code','is',null).order('created_at',{ascending:false}).limit(5000)
+    supabaseClient.from('orders').select('id,order_number,customer_id,subtotal,discount,coupon_discount,influencer_coupon_discount,total_amount,payment_status,order_status,coupon_code,coupon_influencer,influencer_coupon_code,created_at,is_test_order').not('influencer_coupon_code','is',null).order('created_at',{ascending:false}).limit(5000)
   ]);
   if(couponResult.error){summaryEl.innerHTML='<div class="empty">Could not load coupon details: '+escapeHtml(couponResult.error.message)+'</div>';return;}
   if(orderResult.error){
@@ -823,18 +823,18 @@ window.loadInfluencerReports=async function(){
   const to=document.getElementById('influencerTo')?.value||'';
   const selected=document.getElementById('influencerFilter')?.value||'all';
   const filtered=orders.filter(o=>{
-    const d=String(o.created_at||'').slice(0,10), code=String(o.coupon_code||'').toUpperCase();
+    const d=String(o.created_at||'').slice(0,10), code=String(o.influencer_coupon_code||'').toUpperCase();
     if(from&&d<from)return false;if(to&&d>to)return false;
     if(selected!=='all'&&code!==selected)return false;
     return true;
   });
-  window.influencerReportRows=filtered.map(o=>({...o,customer:customerMap[o.customer_id]||{},coupon:couponMap[String(o.coupon_code||'').toUpperCase()]||{}}));
+  window.influencerReportRows=filtered.map(o=>({...o,coupon_code:o.influencer_coupon_code,coupon_discount:o.influencer_coupon_discount,customer:customerMap[o.customer_id]||{},coupon:couponMap[String(o.influencer_coupon_code||'').toUpperCase()]||{}}));
   const groups={};
   window.influencerReportRows.forEach(o=>{
-    const code=String(o.coupon_code||'').toUpperCase();if(!code)return;
+    const code=String(o.influencer_coupon_code||'').toUpperCase();if(!code)return;
     const c=o.coupon||{};
     const g=groups[code]||(groups[code]={code,influencer:o.coupon_influencer||c.influencer_name||'Not assigned',orders:0,paid:0,pending:0,revenue:0,discount:0});
-    g.orders++;g.discount+=Number(o.coupon_discount||0);
+    g.orders++;g.discount+=Number(o.influencer_coupon_discount||0);
     const ps=String(o.payment_status||'').toLowerCase(),os=String(o.order_status||'').toLowerCase();
     if(ps==='paid'&&os!=='cancelled'&&os!=='refunded'){g.paid++;g.revenue+=Number(o.total_amount||0);}
     else if(!['cancelled','refunded'].includes(os)&&!['refunded','failed'].includes(ps))g.pending++;
