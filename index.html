@@ -2608,25 +2608,15 @@ h2.section-title{letter-spacing:-.015em}
       </div>
 
       <div class="promo-box">
-        <div class="promo-title">Public coupon</div>
+        <div class="promo-title">Coupon code</div>
         <div class="promo-row">
-          <input id="promoCode" type="text" inputmode="text" autocomplete="off" placeholder="Enter public coupon" aria-label="Public coupon">
+          <input id="promoCode" type="text" inputmode="text" autocomplete="off" placeholder="Enter coupon code" aria-label="Coupon code">
           <button type="button" id="promoApplyBtn" onclick="applyPromoCode()">Apply</button>
           <button type="button" id="promoRemoveBtn" class="promo-remove" onclick="removePromoCode()" hidden>Remove</button>
         </div>
         <div class="promo-message" id="promoMessage" role="status" aria-live="polite"></div>
         <div id="availableCoupons" class="available-coupons" hidden aria-label="Available public promo codes"></div>
-        <div class="promo-discount" id="promoDiscountRow" hidden><span id="promoDiscountLabel">Public coupon discount</span><span id="promoDiscountAmount">- ₹0</span></div>
-      </div>
-      <div class="promo-box">
-        <div class="promo-title">Influencer coupon</div>
-        <div class="promo-row">
-          <input id="influencerPromoCode" type="text" inputmode="text" autocomplete="off" placeholder="Enter influencer coupon" aria-label="Influencer coupon">
-          <button type="button" id="influencerPromoApplyBtn" onclick="applyInfluencerPromoCode()">Apply</button>
-          <button type="button" id="influencerPromoRemoveBtn" class="promo-remove" onclick="removeInfluencerPromoCode()" hidden>Remove</button>
-        </div>
-        <div class="promo-message" id="influencerPromoMessage" role="status" aria-live="polite"></div>
-        <div class="promo-discount" id="influencerPromoDiscountRow" hidden><span id="influencerPromoDiscountLabel">Influencer coupon discount</span><span id="influencerPromoDiscountAmount">- ₹0</span></div>
+        <div class="promo-discount" id="promoDiscountRow" hidden><span id="promoDiscountLabel">Coupon discount</span><span id="promoDiscountAmount">- ₹0</span></div>
       </div>
 
       <button class="cart-btn" type="button" onclick="addToCart()">Buy now · <span id="cartPrice">₹699</span></button>
@@ -3121,30 +3111,20 @@ function updatePrice(){
     ? 'FREE delivery · Coupon ' + f(couponDiscount) + ' off · Total ' + f(total)
     : 'FREE delivery · Total ' + f(total);
 
-  const promoRow = document.getElementById('promoDiscountRow');
-  const promoAmount = document.getElementById('promoDiscountAmount');
-  const promoLabel = document.getElementById('promoDiscountLabel');
-  const promoApplyBtn = document.getElementById('promoApplyBtn');
-  const promoRemoveBtn = document.getElementById('promoRemoveBtn');
+  const promoRow=document.getElementById('promoDiscountRow');
+  const promoAmount=document.getElementById('promoDiscountAmount');
+  const promoLabel=document.getElementById('promoDiscountLabel');
+  const promoApplyBtn=document.getElementById('promoApplyBtn');
+  const promoRemoveBtn=document.getElementById('promoRemoveBtn');
+  const hasCoupon=!!(appliedPublicCoupon||appliedInfluencerCoupon);
   if(promoRow && promoAmount && promoLabel){
-    promoRow.hidden = !appliedPublicCoupon || publicCouponDiscount<=0;
-    promoLabel.textContent = appliedPublicCoupon ? appliedPublicCoupon.code + ' · Public discount' : 'Public coupon discount';
-    promoAmount.textContent = '- ' + f(publicCouponDiscount);
-    if(promoApplyBtn) promoApplyBtn.hidden = !!appliedPublicCoupon;
-    if(promoRemoveBtn) promoRemoveBtn.hidden = !appliedPublicCoupon;
+    promoRow.hidden=!hasCoupon || couponDiscount<=0;
+    const appliedLabels=[appliedPublicCoupon?.code,appliedInfluencerCoupon?.code].filter(Boolean);
+    promoLabel.textContent=appliedLabels.length ? appliedLabels.join(' + ')+' · Coupon discount' : 'Coupon discount';
+    promoAmount.textContent='- '+f(couponDiscount);
   }
-  const influencerRow=document.getElementById('influencerPromoDiscountRow');
-  const influencerAmount=document.getElementById('influencerPromoDiscountAmount');
-  const influencerLabel=document.getElementById('influencerPromoDiscountLabel');
-  const influencerApplyBtn=document.getElementById('influencerPromoApplyBtn');
-  const influencerRemoveBtn=document.getElementById('influencerPromoRemoveBtn');
-  if(influencerRow && influencerAmount && influencerLabel){
-    influencerRow.hidden=!appliedInfluencerCoupon || influencerCouponDiscount<=0;
-    influencerLabel.textContent=appliedInfluencerCoupon ? appliedInfluencerCoupon.code+' · Influencer discount' : 'Influencer coupon discount';
-    influencerAmount.textContent='- '+f(influencerCouponDiscount);
-    if(influencerApplyBtn) influencerApplyBtn.hidden=!!appliedInfluencerCoupon;
-    if(influencerRemoveBtn) influencerRemoveBtn.hidden=!appliedInfluencerCoupon;
-  }
+  if(promoApplyBtn) promoApplyBtn.hidden=false;
+  if(promoRemoveBtn) promoRemoveBtn.hidden=!hasCoupon;
 
   const customerDeliveryNote = document.getElementById('customerDeliveryNote');
   if (customerDeliveryNote) customerDeliveryNote.textContent = 'FREE delivery';
@@ -3185,21 +3165,21 @@ function updatePrice(){
   window.panditDeliveryFee = 0;
 }
 
-function applyPromoCode(){ return applyCouponToSlot('public'); }
-function applyInfluencerPromoCode(){ return applyCouponToSlot('influencer'); }
-function applyCouponToSlot(slot){
-  const isInfluencer=slot==='influencer';
-  const input=document.getElementById(isInfluencer?'influencerPromoCode':'promoCode');
-  const message=document.getElementById(isInfluencer?'influencerPromoMessage':'promoMessage');
+function applyPromoCode(){ return applyCouponToSlot(); }
+function applyCouponToSlot(){
+  const input=document.getElementById('promoCode');
+  const message=document.getElementById('promoMessage');
   const raw=input?input.value.trim().toUpperCase():'';
   const setMessage=(text,isError=false)=>{if(message){message.textContent=text;message.className='promo-message'+(isError?' error':'');}};
   if(!raw){setMessage('Enter a coupon code.',true);return;}
   const coupon=PRICING.coupons[raw];
   if(!coupon){setMessage('This coupon code is not valid.',true);return;}
-  if(isInfluencer && coupon.isPublic!==false){setMessage('Enter a private influencer coupon here.',true);return;}
-  if(!isInfluencer && coupon.isPublic===false){setMessage('This is a private influencer code. Enter it in the Influencer Coupon field.',true);return;}
+  const isInfluencer=coupon.isPublic===false;
   const existing=isInfluencer?appliedInfluencerCoupon:appliedPublicCoupon;
-  if(existing && existing.code!==raw){setMessage('Remove the currently applied coupon before replacing it.',true);return;}
+  if(existing){
+    setMessage(isInfluencer?'An influencer coupon is already applied. Remove it before replacing it.':'A public coupon is already applied. Remove it before replacing it.',true);
+    return;
+  }
   if(coupon.expires && (Number.isFinite(new Date(coupon.expires).getTime()) ? new Date(coupon.expires).getTime()<Date.now() : Number.isFinite(new Date(String(coupon.expires).slice(0,10)+'T23:59:59').getTime()) && new Date(String(coupon.expires).slice(0,10)+'T23:59:59').getTime()<Date.now())){
     setMessage('This coupon has expired.',true);return;
   }
@@ -3207,25 +3187,20 @@ function applyCouponToSlot(slot){
   if(currentItems<(coupon.minOrder||0)){setMessage('This coupon is not available for this order amount.',true);return;}
   const applied={...coupon,code:raw};
   if(isInfluencer) appliedInfluencerCoupon=applied; else appliedPublicCoupon=applied;
-  if(input)input.value=raw;
-  setMessage('Coupon applied. Its discount is added with the other coupon.');
+  if(input)input.value='';
+  setMessage((isInfluencer?'Influencer':'Public')+' coupon applied. You can enter another coupon in the same box.');
   renderAvailableCoupons();
   updatePrice();
 }
 function removePromoCode(){
   appliedPublicCoupon=null;
+  appliedInfluencerCoupon=null;
   const input=document.getElementById('promoCode'),message=document.getElementById('promoMessage');
   if(input)input.value='';
-  if(message){message.textContent='Public coupon removed.';message.className='promo-message';}
+  if(message){message.textContent='Applied coupon(s) removed.';message.className='promo-message';}
   renderAvailableCoupons();updatePrice();
 }
-function removeInfluencerPromoCode(){
-  appliedInfluencerCoupon=null;
-  const input=document.getElementById('influencerPromoCode'),message=document.getElementById('influencerPromoMessage');
-  if(input)input.value='';
-  if(message){message.textContent='Influencer coupon removed.';message.className='promo-message';}
-  updatePrice();
-}
+function removeInfluencerPromoCode(){ return removePromoCode(); }
 
 function makeOrderId(){
   const d = new Date();
