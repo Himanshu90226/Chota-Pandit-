@@ -3251,6 +3251,7 @@ async function sendOrderRecord(status){
         subtotal: window.panditItemsTotal || 0,
         discount: (window.panditQuantityDiscount || 0) + (window.panditFestivalDiscount || 0),
         coupon_discount: window.panditCouponDiscount || 0,
+        coupon_code: window.panditCouponCode || null,
         payment_status: 'pending',
         payment_method: 'Razorpay',
         order_status: 'pending',
