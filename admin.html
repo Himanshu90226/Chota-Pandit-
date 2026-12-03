@@ -135,6 +135,7 @@ body{background:#f5efe5;color:var(--ink);font-family:Inter,Arial,sans-serif}
   <button class="tab" data-tab="dashboardTab">▣ &nbsp; Orders <span class="nav-badge" id="navOrderCount" hidden>0</span></button>
   <button class="tab" data-tab="productsTab">♧ &nbsp; Products</button>
   <button class="tab" data-tab="couponsTab">❀ &nbsp; Coupons</button>
+  <button class="tab" data-tab="influencerTab">♧ &nbsp; Influencer Reports</button>
   <button class="tab" data-tab="customersTab">♙ &nbsp; Customers / CRM</button>
   <button class="tab" data-tab="analyticsTab">▥ &nbsp; Analytics</button>
   <button class="tab" data-tab="settingsTab">⚙ &nbsp; Settings</button>
@@ -194,6 +195,19 @@ body{background:#f5efe5;color:var(--ink);font-family:Inter,Arial,sans-serif}
   <section id="couponsTab" class="tab-content" style="display:none">
     <div class="section-head"><div><h1>Coupons</h1><p class="muted">Manage coupon codes and discounts.</p></div><button class="primary" onclick="openCouponForm()">+ Add Coupon</button></div>
     <div id="couponsArea" class="table-card">Loading coupons…</div>
+  </section>
+  <section id="influencerTab" class="tab-content" style="display:none">
+    <div class="section-head"><div><h1>Influencer Reports</h1><p class="muted">Coupon-wise orders, paid sales, customer details and date-wise performance.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="loadInfluencerReports()">↻ Refresh</button><button class="primary" onclick="exportInfluencerReport()">Export CSV</button></div></div>
+    <div class="crm-toolbar" style="grid-template-columns:repeat(3,minmax(140px,1fr))">
+      <div><label>From date</label><input type="date" id="influencerFrom"></div>
+      <div><label>To date</label><input type="date" id="influencerTo"></div>
+      <div><label>Influencer / coupon</label><select id="influencerFilter"><option value="all">All influencers & coupons</option></select></div>
+    </div>
+    <div id="influencerKpis" class="stats"></div>
+    <div class="table-card"><h2>Coupon performance</h2><div id="influencerSummary">Loading report…</div></div>
+    <div class="table-card" style="margin-top:14px"><h2>Date-wise sales</h2><div id="influencerDates">Select a date range or view all dates.</div></div>
+    <div class="table-card" style="margin-top:14px"><h2>Customer & order details</h2><div id="influencerOrders">Loading report…</div></div>
+    <p class="feature-note" style="margin-top:12px">Paid revenue counts only orders with payment status Paid. Cancelled/refunded orders remain visible but are excluded from paid sales totals. Customer details are visible only in the secured admin panel.</p>
   </section>
   <section id="customersTab" class="tab-content" style="display:none">
     <div class="section-head"><div><h1>Customers / CRM</h1><p class="muted">Customer profiles, order history, notes, tags, follow-ups and WhatsApp shortcuts.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="loadCRM()">Refresh</button><button class="primary" onclick="exportCustomersCsv()">Export CSV</button></div></div>
@@ -543,6 +557,7 @@ tabButtons.forEach(btn=>btn.addEventListener('click',async()=>{
   if(btn.dataset.tab==='productsTab') await loadProducts();
   if(btn.dataset.tab==='offersTab') await loadOffers();
   if(btn.dataset.tab==='couponsTab') await loadCoupons();
+  if(btn.dataset.tab==='influencerTab') await loadInfluencerReports();
   if(btn.dataset.tab==='customersTab') await loadCRM();
   if(btn.dataset.tab==='analyticsTab') await loadDashboard();
 }));
@@ -777,6 +792,86 @@ window.toggleOffer=async function(id,currentlyInactive){
   if(error){alert(error.message);return;} await loadOffers();
 };
 
+
+window.influencerReportRows=[];
+window.influencerReportSummary=[];
+window.loadInfluencerReports=async function(){
+  const summaryEl=document.getElementById('influencerSummary');
+  const datesEl=document.getElementById('influencerDates');
+  const ordersEl=document.getElementById('influencerOrders');
+  [summaryEl,datesEl,ordersEl].forEach(el=>{if(el)el.innerHTML='<div class="loading">Loading influencer sales…</div>';});
+  const [couponResult,orderResult]=await Promise.all([
+    supabaseClient.from('coupons').select('id,code,influencer_name,is_public').order('created_at',{ascending:false}),
+    supabaseClient.from('orders').select('id,order_number,customer_id,subtotal,discount,coupon_discount,total_amount,payment_status,order_status,coupon_code,created_at,is_test_order').not('coupon_code','is',null).order('created_at',{ascending:false}).limit(5000)
+  ]);
+  if(couponResult.error){summaryEl.innerHTML='<div class="empty">Could not load coupon details: '+escapeHtml(couponResult.error.message)+'</div>';return;}
+  if(orderResult.error){
+    const msg=orderResult.error.message||'Unknown error';
+    [summaryEl,datesEl,ordersEl].forEach(el=>el.innerHTML='<div class="notify-banner" style="display:block">Influencer tracking needs the database migration. Add <strong>coupon_code</strong> to orders and <strong>influencer_name</strong> to coupons, then refresh. Details: '+escapeHtml(msg)+'</div>');
+    return;
+  }
+  const coupons=couponResult.data||[], orders=(orderResult.data||[]).filter(o=>!o.is_test_order);
+  const ids=[...new Set(orders.map(o=>o.customer_id).filter(Boolean))];
+  let customers=[];
+  if(ids.length){
+    const cr=await supabaseClient.from('customers').select('id,name,email,phone,address,city,state,pincode').in('id',ids);
+    if(cr.error){console.warn('Influencer customer details unavailable:',cr.error.message);}else customers=cr.data||[];
+  }
+  const customerMap=Object.fromEntries(customers.map(c=>[c.id,c]));
+  const couponMap=Object.fromEntries(coupons.map(c=>[String(c.code||'').toUpperCase(),c]));
+  const from=document.getElementById('influencerFrom')?.value||'';
+  const to=document.getElementById('influencerTo')?.value||'';
+  const selected=document.getElementById('influencerFilter')?.value||'all';
+  const filtered=orders.filter(o=>{
+    const d=String(o.created_at||'').slice(0,10), code=String(o.coupon_code||'').toUpperCase();
+    if(from&&d<from)return false;if(to&&d>to)return false;
+    if(selected!=='all'&&code!==selected)return false;
+    return true;
+  });
+  window.influencerReportRows=filtered.map(o=>({...o,customer:customerMap[o.customer_id]||{},coupon:couponMap[String(o.coupon_code||'').toUpperCase()]||{}}));
+  const groups={};
+  window.influencerReportRows.forEach(o=>{
+    const code=String(o.coupon_code||'').toUpperCase();if(!code)return;
+    const c=o.coupon||{};
+    const g=groups[code]||(groups[code]={code,influencer:c.influencer_name||'Not assigned',orders:0,paid:0,pending:0,revenue:0,discount:0});
+    g.orders++;g.discount+=Number(o.coupon_discount||0);
+    const ps=String(o.payment_status||'').toLowerCase(),os=String(o.order_status||'').toLowerCase();
+    if(ps==='paid'&&os!=='cancelled'&&os!=='refunded'){g.paid++;g.revenue+=Number(o.total_amount||0);}
+    else if(!['cancelled','refunded'].includes(os)&&!['refunded','failed'].includes(ps))g.pending++;
+  });
+  window.influencerReportSummary=Object.values(groups).sort((a,b)=>b.revenue-a.revenue);
+  const filter=document.getElementById('influencerFilter');
+  if(filter){
+    const keep=selected;
+    filter.innerHTML='<option value="all">All influencers & coupons</option>'+coupons.map(c=>'<option value="'+escapeAttr(String(c.code||'').toUpperCase())+'">'+escapeHtml((c.influencer_name?c.influencer_name+' · ':'')+c.code)+'</option>').join('');
+    filter.value=[...filter.options].some(o=>o.value===keep)?keep:'all';
+  }
+  const paidRows=window.influencerReportRows.filter(o=>String(o.payment_status||'').toLowerCase()==='paid'&&!['cancelled','refunded'].includes(String(o.order_status||'').toLowerCase()));
+  const paidRevenue=paidRows.reduce((n,o)=>n+Number(o.total_amount||0),0);
+  const paidDiscount=paidRows.reduce((n,o)=>n+Number(o.coupon_discount||0),0);
+  document.getElementById('influencerKpis').innerHTML=[
+    ['Coupon orders',window.influencerReportRows.length],
+    ['Paid orders',paidRows.length],
+    ['Paid revenue',money(paidRevenue)],
+    ['Coupon discount on paid orders',money(paidDiscount)]
+  ].map(([l,v])=>'<div class="stat"><small>'+l+'</small><strong>'+v+'</strong></div>').join('');
+  summaryEl.innerHTML=window.influencerReportSummary.length?'<table><thead><tr><th>Influencer</th><th>Coupon</th><th>Orders</th><th>Paid</th><th>Pending</th><th>Paid revenue</th><th>Discount given</th></tr></thead><tbody>'+window.influencerReportSummary.map(g=>'<tr><td>'+escapeHtml(g.influencer)+'</td><td><strong>'+escapeHtml(g.code)+'</strong></td><td>'+g.orders+'</td><td>'+g.paid+'</td><td>'+g.pending+'</td><td>'+money(g.revenue)+'</td><td>'+money(g.discount)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No coupon orders found for this filter/date range.</div>';
+  const byDate={};
+  window.influencerReportRows.forEach(o=>{const d=String(o.created_at||'').slice(0,10)||'Unknown';const g=byDate[d]||(byDate[d]={date:d,orders:0,paid:0,revenue:0});g.orders++;if(String(o.payment_status||'').toLowerCase()==='paid'&&!['cancelled','refunded'].includes(String(o.order_status||'').toLowerCase())){g.paid++;g.revenue+=Number(o.total_amount||0);}});
+  const dateRows=Object.values(byDate).sort((a,b)=>b.date.localeCompare(a.date));
+  datesEl.innerHTML=dateRows.length?'<table><thead><tr><th>Date</th><th>Coupon orders</th><th>Paid orders</th><th>Paid revenue</th></tr></thead><tbody>'+dateRows.map(d=>'<tr><td>'+escapeHtml(d.date)+'</td><td>'+d.orders+'</td><td>'+d.paid+'</td><td>'+money(d.revenue)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No date-wise sales yet.</div>';
+  ordersEl.innerHTML=window.influencerReportRows.length?'<table><thead><tr><th>Date</th><th>Coupon / Influencer</th><th>Order ID</th><th>Customer</th><th>Phone</th><th>Email</th><th>Order value</th><th>Coupon discount</th><th>Payment</th><th>Order status</th></tr></thead><tbody>'+window.influencerReportRows.map(o=>'<tr><td>'+escapeHtml(String(o.created_at||'').replace('T',' ').slice(0,16))+'</td><td><strong>'+escapeHtml(o.coupon_code)+'</strong><br><small>'+escapeHtml(o.coupon?.influencer_name||'Not assigned')+'</small></td><td>'+escapeHtml(o.order_number||o.id)+'</td><td>'+escapeHtml(o.customer?.name||'—')+'</td><td>'+escapeHtml(o.customer?.phone||'—')+'</td><td>'+escapeHtml(o.customer?.email||'—')+'</td><td>'+money(o.total_amount)+'</td><td>'+money(o.coupon_discount)+'</td><td>'+escapeHtml(o.payment_status||'—')+'</td><td>'+escapeHtml(o.order_status||'—')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No customer orders with coupon codes found.</div>';
+};
+window.exportInfluencerReport=function(){
+  const rows=window.influencerReportRows||[];
+  if(!rows.length){alert('No influencer orders to export.');return;}
+  const headers=['Date','Influencer','Coupon Code','Order ID','Customer Name','Phone','Email','Address','City','Order Value','Coupon Discount','Payment Status','Order Status'];
+  const values=rows.map(o=>[o.created_at,o.coupon?.influencer_name||'',o.coupon_code,o.order_number||o.id,o.customer?.name,o.customer?.phone,o.customer?.email,o.customer?.address,o.customer?.city,o.total_amount,o.coupon_discount,o.payment_status,o.order_status]);
+  const csv=[headers,...values].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));a.download='akarra-influencer-coupon-report.csv';a.click();URL.revokeObjectURL(a.href);
+};
+['influencerFrom','influencerTo','influencerFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>window.loadInfluencerReports()));
+
 async function loadCoupons(){
   const area=document.getElementById('couponsArea'); area.textContent='Loading coupons…';
   const {data,error}=await supabaseClient.from('coupons').select('*').order('created_at',{ascending:false});
@@ -798,6 +893,7 @@ window.openCouponForm=function(id=''){
   document.getElementById('manageTitle').textContent=id?'Edit Coupon':'Add Coupon';
   document.getElementById('manageBody').innerHTML=`<div class="form-grid">
     ${field('Coupon Code','c_code','text',c.code||'',false,'e.g. AKARRA10')}
+    ${field('Influencer Name (for private codes)','c_influencer','text',c.influencer_name||'',true,'e.g. Creator / influencer name')}
     ${field('Discount Type','c_type','text',c.discount_type||'percentage')}
     ${field('Discount Value','c_value','number',c.discount_value??'')}
     ${field('Minimum Order','c_min','number',c.min_order_amount??0)}
@@ -810,7 +906,7 @@ window.openCouponForm=function(id=''){
   document.getElementById('manageModal').style.display='block';
 };
 window.saveCoupon=async function(id){
-  const payload={code:document.getElementById('c_code').value.trim().toUpperCase(),discount_type:document.getElementById('c_type').value.trim()||'percentage',discount_value:Number(document.getElementById('c_value').value||0),min_order_amount:Number(document.getElementById('c_min').value||0),max_discount:document.getElementById('c_max').value===''?null:Number(document.getElementById('c_max').value),is_public:document.getElementById('c_is_public').checked,starts_at:document.getElementById('c_start').value||null,expires_at:document.getElementById('c_end').value||null,is_active:id ? ((window.adminCoupons||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
+  const payload={code:document.getElementById('c_code').value.trim().toUpperCase(),influencer_name:document.getElementById('c_influencer').value.trim()||null,discount_type:document.getElementById('c_type').value.trim()||'percentage',discount_value:Number(document.getElementById('c_value').value||0),min_order_amount:Number(document.getElementById('c_min').value||0),max_discount:document.getElementById('c_max').value===''?null:Number(document.getElementById('c_max').value),is_public:document.getElementById('c_is_public').checked,starts_at:document.getElementById('c_start').value||null,expires_at:document.getElementById('c_end').value||null,is_active:id ? ((window.adminCoupons||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
   const result=id?await supabaseClient.from('coupons').update(payload).eq('id',id):await supabaseClient.from('coupons').insert(payload);
   if(result.error){document.getElementById('formMsg').textContent=result.error.message;document.getElementById('formMsg').className='msg error';return;}
   closeManage();await loadCoupons();
