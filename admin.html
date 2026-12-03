@@ -787,9 +787,10 @@ async function loadCoupons(){
     data.map(c=>`<tr><td><strong>${escapeHtml(c.code||'-')}</strong></td>
     <td>${escapeHtml(c.discount_type||'')}${c.discount_value!=null?' '+escapeHtml(c.discount_value):''}</td>
     <td>${money(c.min_order_amount||0)}</td><td>${escapeHtml(c.expires_at||c.expiry_date||'-')}</td>
-    <td><span class="badge">${c.is_active===false?'Inactive':'Active'}</span></td>
+    <td><span class="badge">${c.is_active===false?'Inactive':'Active'}</span><br><small>${c.is_public===false?'Private / Influencer':'Public on website'}</small></td>
     <td><button class="small-btn" onclick="openCouponForm('${escapeHtml(c.id)}')">Edit</button>
-    <button class="small-btn" onclick="toggleCoupon('${escapeHtml(c.id)}',${c.is_active===false})">${c.is_active===false?'Activate':'Deactivate'}</button></td></tr>`).join('')
+    <button class="small-btn" onclick="toggleCoupon('${escapeHtml(c.id)}',${c.is_active===false})">${c.is_active===false?'Activate':'Deactivate'}</button>
+    <button class="small-btn danger" onclick="deleteCoupon('${escapeHtml(c.id)}')">Delete</button></td></tr>`).join('')
   }</tbody></table>`;
 }
 window.openCouponForm=function(id=''){
@@ -797,10 +798,11 @@ window.openCouponForm=function(id=''){
   document.getElementById('manageTitle').textContent=id?'Edit Coupon':'Add Coupon';
   document.getElementById('manageBody').innerHTML=`<div class="form-grid">
     ${field('Coupon Code','c_code','text',c.code||'',false,'e.g. AKARRA10')}
-    ${field('Discount Type','c_type','text',c.discount_type||'percentage','')}
+    ${field('Discount Type','c_type','text',c.discount_type||'percentage')}
     ${field('Discount Value','c_value','number',c.discount_value??'')}
     ${field('Minimum Order','c_min','number',c.min_order_amount??0)}
     ${field('Maximum Discount','c_max','number',c.max_discount??'')}
+    <div class="full"><label><input id="c_is_public" type="checkbox" ${c.is_public!==false?'checked':''} style="width:auto;margin-right:8px">Show this coupon publicly on the website</label><p class="muted" style="font-size:12px;margin:4px 0 0">Untick for influencer/private codes. Customers can still enter these codes manually at checkout.</p></div>
     ${field('Start Date','c_start','datetime-local',c.starts_at||c.start_date||'')}
     ${field('Expiry Date','c_end','datetime-local',c.expires_at||c.expiry_date||'')}
   </div><div id="formMsg" class="msg"></div>
@@ -808,7 +810,7 @@ window.openCouponForm=function(id=''){
   document.getElementById('manageModal').style.display='block';
 };
 window.saveCoupon=async function(id){
-  const payload={code:document.getElementById('c_code').value.trim().toUpperCase(),discount_type:document.getElementById('c_type').value.trim()||'percentage',discount_value:Number(document.getElementById('c_value').value||0),min_order_amount:Number(document.getElementById('c_min').value||0),max_discount:document.getElementById('c_max').value===''?null:Number(document.getElementById('c_max').value),starts_at:document.getElementById('c_start').value||null,expires_at:document.getElementById('c_end').value||null,is_active:id ? ((window.adminCoupons||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
+  const payload={code:document.getElementById('c_code').value.trim().toUpperCase(),discount_type:document.getElementById('c_type').value.trim()||'percentage',discount_value:Number(document.getElementById('c_value').value||0),min_order_amount:Number(document.getElementById('c_min').value||0),max_discount:document.getElementById('c_max').value===''?null:Number(document.getElementById('c_max').value),is_public:document.getElementById('c_is_public').checked,starts_at:document.getElementById('c_start').value||null,expires_at:document.getElementById('c_end').value||null,is_active:id ? ((window.adminCoupons||[]).find(x=>String(x.id)===String(id))?.is_active!==false) : true};
   const result=id?await supabaseClient.from('coupons').update(payload).eq('id',id):await supabaseClient.from('coupons').insert(payload);
   if(result.error){document.getElementById('formMsg').textContent=result.error.message;document.getElementById('formMsg').className='msg error';return;}
   closeManage();await loadCoupons();
@@ -816,6 +818,14 @@ window.saveCoupon=async function(id){
 window.toggleCoupon=async function(id,currentlyInactive){
   const {error}=await supabaseClient.from('coupons').update({is_active:currentlyInactive}).eq('id',id);
   if(error){alert(error.message);return;} await loadCoupons();
+};
+window.deleteCoupon=async function(id){
+  const coupon=(window.adminCoupons||[]).find(x=>String(x.id)===String(id));
+  const label=coupon?.code||'this coupon';
+  if(!confirm('Permanently delete coupon "'+label+'"? This cannot be undone.'))return;
+  const {error}=await supabaseClient.from('coupons').delete().eq('id',id);
+  if(error){alert('Delete failed: '+error.message);return;}
+  await loadCoupons();
 };
 window.closeManage=function(){document.getElementById('manageModal').style.display='none';};
 
