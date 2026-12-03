@@ -2989,7 +2989,7 @@ async function loadStorefrontPromotions(){
       const map={};
       (couponsResult.data||[]).filter(offerIsCurrentlyActive).forEach(c=>{
         const code=String(c.code||'').trim().toUpperCase();if(!code)return;
-        map[code]={discount:Number(c.discount_value||0),discountType:String(c.discount_type||'fixed').toLowerCase(),minOrder:Number(c.min_order_amount||0),maxDiscount:c.max_discount==null?null:Number(c.max_discount),expires:c.expires_at||c.expiry_date||c.end_date||null,isPublic:c.is_public!==false};
+        map[code]={discount:Number(c.discount_value||0),discountType:String(c.discount_type||'fixed').toLowerCase(),minOrder:Number(c.min_order_amount||0),maxDiscount:c.max_discount==null?null:Number(c.max_discount),expires:c.expires_at||c.expiry_date||c.end_date||null,isPublic:c.is_public!==false,influencerName:c.influencer_name||''};
       });
       PRICING.coupons=map;
       renderAvailableCoupons();
@@ -3156,6 +3156,7 @@ function updatePrice(){
   window.panditQuantityDiscount = quantityDiscount;
   window.panditFestivalDiscount = festivalDiscount;
   window.panditCouponCode = appliedCoupon ? appliedCoupon.code : '';
+  window.panditCouponInfluencer = appliedCoupon ? (appliedCoupon.influencerName || '') : '';
   window.panditCouponDiscount = couponDiscount;
   window.panditDeliveryFee = 0;
 }
@@ -3252,6 +3253,7 @@ async function sendOrderRecord(status){
         discount: (window.panditQuantityDiscount || 0) + (window.panditFestivalDiscount || 0),
         coupon_discount: window.panditCouponDiscount || 0,
         coupon_code: window.panditCouponCode || null,
+        coupon_influencer: window.panditCouponInfluencer || null,
         payment_status: 'pending',
         payment_method: 'Razorpay',
         order_status: 'pending',
