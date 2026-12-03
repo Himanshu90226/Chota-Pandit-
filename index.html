@@ -2956,7 +2956,7 @@ function renderStorefrontOffer(){
 }
 function renderAvailableCoupons(){
   const host=document.getElementById('availableCoupons'); if(!host)return;
-  const coupons=Object.entries(PRICING.coupons||{});
+  const coupons=Object.entries(PRICING.coupons||{}).filter(([code,c])=>c.isPublic!==false);
   host.innerHTML='';
   if(!coupons.length || appliedCoupon){host.hidden=true;return;}
   coupons.forEach(([code,c])=>{
@@ -2989,7 +2989,7 @@ async function loadStorefrontPromotions(){
       const map={};
       (couponsResult.data||[]).filter(offerIsCurrentlyActive).forEach(c=>{
         const code=String(c.code||'').trim().toUpperCase();if(!code)return;
-        map[code]={discount:Number(c.discount_value||0),discountType:String(c.discount_type||'fixed').toLowerCase(),minOrder:Number(c.min_order_amount||0),maxDiscount:c.max_discount==null?null:Number(c.max_discount),expires:c.expires_at||c.expiry_date||c.end_date||null};
+        map[code]={discount:Number(c.discount_value||0),discountType:String(c.discount_type||'fixed').toLowerCase(),minOrder:Number(c.min_order_amount||0),maxDiscount:c.max_discount==null?null:Number(c.max_discount),expires:c.expires_at||c.expiry_date||c.end_date||null,isPublic:c.is_public!==false};
       });
       PRICING.coupons=map;
       renderAvailableCoupons();
