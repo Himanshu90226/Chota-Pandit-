@@ -667,19 +667,27 @@ window.toggleProduct=async function(id,currentlyInactive){
   if(error){alert(error.message);return;} await loadProducts();
 };
 
-async function loadOffers(){
+async async function loadOffers(){
   const area=document.getElementById('offersArea'); area.textContent='Loading offers…';
   const {data,error}=await supabaseClient.from('offers').select('*').order('created_at',{ascending:false});
   if(error){area.innerHTML='<div class="empty">Offers load failed: '+escapeHtml(error.message)+'</div>';return;}
   window.adminOffers=data||[];
   if(!data?.length){area.innerHTML='<div class="empty">No offers yet.</div>';return;}
+  const now=Date.now();
   area.innerHTML=`<table><thead><tr><th>Offer</th><th>Discount</th><th>Start</th><th>End</th><th>Status</th><th>Action</th></tr></thead><tbody>${
-    data.map(o=>`<tr><td><strong>${escapeHtml(o.title||o.name||'-')}</strong></td>
-    <td>${escapeHtml(o.discount_type||'')}${o.discount_value!=null?' '+escapeHtml(o.discount_value):''}</td>
-    <td>${escapeHtml(o.starts_at||o.start_date||'-')}</td><td>${escapeHtml(o.expires_at||o.end_date||'-')}</td>
-    <td><span class="badge">${o.is_active===false?'Inactive':'Active'}</span></td>
-    <td><button class="small-btn" onclick="openOfferForm('${escapeHtml(o.id)}')">Edit</button>
-    <button class="small-btn" onclick="toggleOffer('${escapeHtml(o.id)}',${o.is_active===false})">${o.is_active===false?'Activate':'Deactivate'}</button></td></tr>`).join('')
+    data.map(o=>{
+      const start=o.starts_at||o.start_date, end=o.expires_at||o.end_date||o.expiry_date;
+      const expired=!!(end && new Date(end).getTime()<=now);
+      const scheduled=!!(start && new Date(start).getTime()>now);
+      const status=o.is_active===false?'Inactive':expired?'Expired':scheduled?'Scheduled':'Active';
+      return `<tr><td><strong>${escapeHtml(o.title||o.name||'-')}</strong></td>
+      <td>${escapeHtml(o.discount_type||'')}${o.discount_value!=null?' '+escapeHtml(o.discount_value):''}</td>
+      <td>${escapeHtml(start||'-')}</td><td>${escapeHtml(end||'-')}</td>
+      <td><span class="badge">${status}</span></td>
+      <td><button class="small-btn" onclick="openOfferForm('${escapeHtml(o.id)}')">Edit</button>
+      <button class="small-btn" onclick="toggleOffer('${escapeHtml(o.id)}',${o.is_active===false})">${o.is_active===false?'Activate':'Deactivate'}</button>
+      <button class="small-btn danger" onclick="deleteOffer('${escapeHtml(o.id)}')">Delete</button></td></tr>`;
+    }).join('')
   }</tbody></table>`;
 }
 window.openOfferForm=function(id=''){
@@ -726,6 +734,12 @@ window.openOfferForm=function(id=''){
   const file=document.getElementById('o_popup_file');
   file.addEventListener('change',()=>{const p=document.getElementById('o_popup_preview');p.innerHTML='';const f=file.files&&file.files[0];if(!f)return;if(!f.type.startsWith('image/')){p.textContent='Please choose an image file.';file.value='';return;}if(f.size>8*1024*1024){p.textContent='Image must be 8 MB or smaller.';file.value='';return;}const img=document.createElement('img');img.src=URL.createObjectURL(f);img.alt='Festival popup preview';img.style.cssText='max-width:180px;max-height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line)';p.appendChild(img);});
 };
+function toOfferIso(value){
+  if(!value)return null;
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))throw new Error('Please enter a valid Start/End Date & Time.');
+  return date.toISOString();
+}
 window.saveOffer=async function(id){
   const msg=document.getElementById('formMsg'),btn=document.getElementById('saveOfferBtn');
   const file=document.getElementById('o_popup_file')?.files?.[0];
@@ -743,12 +757,20 @@ window.saveOffer=async function(id){
       imageUrl=supabaseClient.storage.from('product-images').getPublicUrl(path).data.publicUrl;
     }
     if(document.getElementById('o_popup_mode_image').checked&&!imageUrl)throw new Error('Upload a poster image or add its public image URL for Image Only Post.');
-    const payload={title:document.getElementById('o_title').value.trim(),description:document.getElementById('o_desc').value.trim()||null,discount_type:document.getElementById('o_type').value.trim()||'percentage',discount_value:Number(document.getElementById('o_value').value||0),final_price:document.getElementById('o_final_price').value===''?null:Number(document.getElementById('o_final_price').value),coupon_code:document.getElementById('o_coupon_code').value.trim()||null,show_banner:document.getElementById('o_show_banner').checked,show_popup:document.getElementById('o_show_popup').checked,show_product_offer:document.getElementById('o_show_product_offer').checked,banner_text:document.getElementById('o_banner_text').value.trim()||null,cta_text:document.getElementById('o_cta_text').value.trim()||'Shop Now',cta_url:document.getElementById('o_cta_url').value.trim()||'#shop',popup_heading:document.getElementById('o_popup_heading').value.trim()||null,popup_subheading:document.getElementById('o_popup_subheading').value.trim()||null,popup_image_url:imageUrl,popup_mode:document.getElementById('o_popup_mode_image').checked?'image_only':'details',popup_show_heading:document.getElementById('o_popup_show_heading').checked,popup_show_subheading:document.getElementById('o_popup_show_subheading').checked,popup_show_discount:document.getElementById('o_popup_show_discount').checked,popup_show_countdown:document.getElementById('o_popup_show_countdown').checked,popup_show_cta:document.getElementById('o_popup_show_cta').checked,starts_at:document.getElementById('o_start').value||null,expires_at:document.getElementById('o_end').value||null,is_active:id?((window.adminOffers||[]).find(x=>String(x.id)===String(id))?.is_active!==false):true};
+    const payload={title:document.getElementById('o_title').value.trim(),description:document.getElementById('o_desc').value.trim()||null,discount_type:document.getElementById('o_type').value.trim()||'percentage',discount_value:Number(document.getElementById('o_value').value||0),final_price:document.getElementById('o_final_price').value===''?null:Number(document.getElementById('o_final_price').value),coupon_code:document.getElementById('o_coupon_code').value.trim()||null,show_banner:document.getElementById('o_show_banner').checked,show_popup:document.getElementById('o_show_popup').checked,show_product_offer:document.getElementById('o_show_product_offer').checked,banner_text:document.getElementById('o_banner_text').value.trim()||null,cta_text:document.getElementById('o_cta_text').value.trim()||'Shop Now',cta_url:document.getElementById('o_cta_url').value.trim()||'#shop',popup_heading:document.getElementById('o_popup_heading').value.trim()||null,popup_subheading:document.getElementById('o_popup_subheading').value.trim()||null,popup_image_url:imageUrl,popup_mode:document.getElementById('o_popup_mode_image').checked?'image_only':'details',popup_show_heading:document.getElementById('o_popup_show_heading').checked,popup_show_subheading:document.getElementById('o_popup_show_subheading').checked,popup_show_discount:document.getElementById('o_popup_show_discount').checked,popup_show_countdown:document.getElementById('o_popup_show_countdown').checked,popup_show_cta:document.getElementById('o_popup_show_cta').checked,starts_at:toOfferIso(document.getElementById('o_start').value),expires_at:toOfferIso(document.getElementById('o_end').value),is_active:id?((window.adminOffers||[]).find(x=>String(x.id)===String(id))?.is_active!==false):true};
     const result=id?await supabaseClient.from('offers').update(payload).eq('id',id):await supabaseClient.from('offers').insert(payload);
     if(result.error)throw new Error(result.error.message);
     closeManage();await loadOffers();
   }catch(error){msg.textContent='Save failed: '+(error.message||'Unknown error');msg.className='msg error';}
   finally{if(btn){btn.disabled=false;btn.textContent='Save Offer';}}
+};
+window.deleteOffer=async function(id){
+  const offer=(window.adminOffers||[]).find(x=>String(x.id)===String(id));
+  const label=offer?.title||offer?.name||'this offer';
+  if(!confirm('Permanently delete "'+label+'"? This cannot be undone.'))return;
+  const {error}=await supabaseClient.from('offers').delete().eq('id',id);
+  if(error){alert('Delete failed: '+error.message);return;}
+  await loadOffers();
 };
 window.toggleOffer=async function(id,currentlyInactive){
   const {error}=await supabaseClient.from('offers').update({is_active:currentlyInactive}).eq('id',id);
