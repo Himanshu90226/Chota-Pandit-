@@ -667,7 +667,7 @@ window.toggleProduct=async function(id,currentlyInactive){
   if(error){alert(error.message);return;} await loadProducts();
 };
 
-async async function loadOffers(){
+async function loadOffers(){
   const area=document.getElementById('offersArea'); area.textContent='Loading offers…';
   const {data,error}=await supabaseClient.from('offers').select('*').order('created_at',{ascending:false});
   if(error){area.innerHTML='<div class="empty">Offers load failed: '+escapeHtml(error.message)+'</div>';return;}
