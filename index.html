@@ -2856,7 +2856,6 @@ async function loadStorefrontProduct(){
         video.load();
       }
     }
-    await loadStorefrontPromotions();
     updatePrice();
     console.info('AKARRA storefront product loaded from Supabase:',product.slug);
   }catch(err){
@@ -3844,8 +3843,10 @@ supabaseClient.auth.onAuthStateChange((event)=>{
 window.addEventListener('hashchange',checkPasswordRecovery);
 setTimeout(checkPasswordRecovery,300);
 
-// Load current product fields from Supabase without changing the page layout.
+// Load product data and promotions independently so an unavailable product row
+// cannot prevent a scheduled festival popup from appearing.
 loadStorefrontProduct();
+loadStorefrontPromotions();
 </script>
 
 <script>
